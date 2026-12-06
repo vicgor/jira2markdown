@@ -219,3 +219,26 @@ class TestFastPath:
                 return super().expr(inline_markup, markup, usernames, elements)
 
         assert MyElements().trigger_pattern() is None
+
+
+class TestTriggerRegressions:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("a -\xa0x- b", "a ~~\xa0x~~ b"),
+            ("a -\u2003x- b", "a ~~\u2003x~~ b"),
+            ("a ^\xa0x^ b", "a <sup>\xa0x</sup> b"),
+            ("a ~\fx~ b", "a <sub>\fx</sub> b"),
+            ("-\vx-", "~~\vx~~"),
+        ],
+    )
+    def test_quoted_element_after_non_pyparsing_whitespace(self, text: str, expected: str) -> None:
+        # pyparsing's White() is " \t\r\n" only; NBSP and friends start an element.
+        assert fresh_convert(text) == expected
+        assert convert(text) == expected
+
+    @pytest.mark.parametrize("token", ["*", "-", "+", "^", "~", "??"])
+    @pytest.mark.parametrize("space", ["\xa0", "\u2003", "\u3000", "\f", "\v", "\x1c"])
+    def test_fast_path_matches_parser_for_unicode_spaces(self, token: str, space: str) -> None:
+        text = f"a {token}{space}x{token} b"
+        assert convert(text) == fresh_convert(text)

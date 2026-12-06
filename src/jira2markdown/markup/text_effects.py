@@ -45,13 +45,15 @@ class QuotedElement(AbstractMarkup):
     @classmethod
     def trigger(cls) -> str:
         # Opening TOKEN after a non-word char (or at the start), followed by a
-        # char that is neither whitespace nor a TOKEN char, and a later TOKEN.
+        # char that is neither pyparsing whitespace (" \t\r\n", as checked by
+        # ``~White()``) nor a TOKEN char, and a later TOKEN. Not ``\s``: it
+        # also covers NBSP, \f, \v etc., which the grammar accepts.
         # The later TOKEN may sit on another line only via an ignored element
         # ({color}, links, mentions, images, attachments), whose own triggers
         # cover that case.
         token = re.escape(cls.TOKEN)
         token_chars = re.escape("".join(sorted(set(cls.TOKEN))))
-        return rf"(?<!\w){token}[^\s{token_chars}](?s:.*){token}"
+        return rf"(?<!\w){token}[^ \t\r\n{token_chars}](?s:.*){token}"
 
     def get_ignore_expr(self) -> ParserElement:
         return Color(**self.init_kwargs).expr
