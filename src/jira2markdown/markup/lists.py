@@ -22,13 +22,14 @@ from pyparsing import (
 )
 
 from jira2markdown.markup.advanced import Panel
-from jira2markdown.markup.base import AbstractMarkup
+from jira2markdown.markup.base import AbstractMarkup, track_state
 from jira2markdown.markup.text_effects import BlockQuote, Color
 
 
 class ListIndentState:
     def __init__(self) -> None:
         self.indent = 0
+        track_state(self)
 
     def reset(self) -> None:
         self.indent = 0
@@ -127,6 +128,11 @@ class List(AbstractMarkup):
 
 
 class UnorderedList(List):
+    @classmethod
+    def trigger(cls) -> str:
+        # Optional nested "#", then "*" / "-" bullets and a space at line start.
+        return r"(?m:^[ \t]*\#?[*-]+ )"
+
     def __init__(
         self,
         inline_markup: Forward,
@@ -157,6 +163,11 @@ class UnorderedList(List):
 
 
 class OrderedList(List):
+    @classmethod
+    def trigger(cls) -> str:
+        # Optional nested "*", then "#" bullets and a space at line start.
+        return r"(?m:^[ \t]*\*?\#+ )"
+
     def __init__(
         self,
         inline_markup: Forward,

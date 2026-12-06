@@ -130,6 +130,24 @@ elements.insert_after(Link, MyElement)
 convert("Some Jira text here", elements=elements)
 ```
 
+### Caching and the plain-text fast path
+
+`convert()` builds the grammar once per combination of element list and `usernames` and keeps it in a small LRU cache, so repeated calls are cheap. Changing a `MarkupElements` list (`replace`, `insert_after`, `remove`) gives a new cache key automatically; if you change an element class in place, call `jira2markdown.parser.clear_cache()`.
+
+Text that cannot contain any markup is returned without parsing. For this, every element declares a `trigger()` regex that matches wherever the element could start. A custom element that defines its own `expr` should declare one too:
+
+```python
+class MyElement(AbstractMarkup):
+    @classmethod
+    def trigger(cls) -> str | None:
+        return r"@@"  # must match wherever `expr` could match
+
+    @property
+    def expr(self) -> ParserElement: ...
+```
+
+Without a trigger (the default `None`) the fast path is turned off for that element list and every text is parsed, exactly as before. Subclasses that only override `action` keep the parent trigger.
+
 ---
 
 ## Conversion Tables

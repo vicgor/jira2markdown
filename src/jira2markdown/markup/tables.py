@@ -22,6 +22,10 @@ from jira2markdown.markup.links import Link, MailTo, Mention
 
 
 class Table(AbstractMarkup):
+    @classmethod
+    def trigger(cls) -> str:
+        return r"\|"
+
     is_inline_element = False
 
     def action(self, tokens: ParseResults) -> str:

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Performance
+
+- Cache the built grammar per `(MarkupElements, usernames)` pair (LRU, 32 entries) instead of rebuilding it on every `convert()` call; a short comment drops from ~55 ms to ~6 ms
+- Skip parsing entirely when no element can match: every element declares a `trigger()` regex, and text without any trigger is returned unchanged (~62 ms → ~0.01 ms for plain text)
+- `convert()` is thread-safe: parse state of a cached grammar (list indentation) is reset before each call under a per-grammar lock
+
 ## [0.7.0] - 2026-06-14
 
 ### Features
