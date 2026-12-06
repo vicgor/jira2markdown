@@ -25,7 +25,7 @@ except AttributeError:
 def _version_callback(value: bool) -> None:
     if value:
         typer.echo(_pkg_version("jira2markdown"))
-        raise typer.Exit()
+        raise typer.Exit
 
 
 def main(
