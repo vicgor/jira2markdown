@@ -187,11 +187,11 @@ class Color(AbstractMarkup):
 
 
 class Quote(AbstractMarkup):
+    is_inline_element = False
+
     @classmethod
     def trigger(cls) -> str:
         return r"bq\. "
-
-    is_inline_element = False
 
     def action(self, tokens: ParseResults) -> str:
         return self.inline_markup.transform_string(tokens.text)
@@ -238,13 +238,13 @@ class Monospaced(AbstractMarkup):
 
 
 class EscSpecialChars(AbstractMarkup):
-    @classmethod
-    def trigger(cls) -> str:
-        return r"\*"
-
     """
     Escapes '*' characters that are not a part of any expression grammar
     """
+
+    @classmethod
+    def trigger(cls) -> str:
+        return r"\*"
 
     @property
     def expr(self) -> ParserElement:

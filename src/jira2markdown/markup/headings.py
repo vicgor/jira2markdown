@@ -4,11 +4,11 @@ from jira2markdown.markup.base import AbstractMarkup
 
 
 class Headings(AbstractMarkup):
+    is_inline_element = False
+
     @classmethod
     def trigger(cls) -> str:
         return r"h[1-6]\. "
-
-    is_inline_element = False
 
     def action(self, tokens: ParseResults) -> str:
         return "#" * int(tokens.level[1]) + " " + self.inline_markup.transform_string(tokens.text)

@@ -47,11 +47,11 @@ class MailTo(AbstractMarkup):
 
 
 class Link(AbstractMarkup):
+    URL_PREFIXES = ["http", "ftp"]
+
     @classmethod
     def trigger(cls) -> str:
         return r"\["
-
-    URL_PREFIXES = ["http", "ftp"]
 
     def action(self, tokens: ParseResults) -> str:
         alias = self.markup.transform_string(getattr(tokens, "alias", ""))

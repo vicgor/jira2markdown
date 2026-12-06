@@ -34,11 +34,11 @@ class Mdash(AbstractMarkup):
 
 
 class Ruler(AbstractMarkup):
+    is_inline_element = False
+
     @classmethod
     def trigger(cls) -> str:
         return "----"
-
-    is_inline_element = False
 
     @property
     def expr(self) -> ParserElement:

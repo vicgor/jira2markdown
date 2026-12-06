@@ -19,12 +19,12 @@ from jira2markdown.markup.base import AbstractMarkup
 
 
 class Image(AbstractMarkup):
+    ALLOWED_ATTRS = ("width", "height")
+
     @classmethod
     def trigger(cls) -> str:
         # Opening "!" at a word boundary and a closing "!" on the same line.
         return r"(?<!\w)![^\n]*!"
-
-    ALLOWED_ATTRS = ("width", "height")
 
     def _parse_attrs(self, attrs: list[list[str]]) -> dict[str, str]:
         return {name_value[0].lower().strip(): name_value[-1].strip() for name_value in attrs}

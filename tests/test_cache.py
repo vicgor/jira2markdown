@@ -296,3 +296,9 @@ class TestTriggerRegressions:
     def test_all_default_elements_have_triggers(self) -> None:
         missing = [e.__name__ for e in MarkupElements() if resolve_trigger(e) is None]
         assert missing == []
+
+    def test_trigger_does_not_shadow_docstring(self) -> None:
+        from jira2markdown.markup.text_effects import EscSpecialChars
+
+        assert EscSpecialChars.__doc__ is not None
+        assert "Escapes" in EscSpecialChars.__doc__

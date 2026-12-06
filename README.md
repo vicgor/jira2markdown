@@ -137,6 +137,11 @@ convert("Some Jira text here", elements=elements)
 Text that cannot contain any markup is returned without parsing. For this, every element declares a `trigger()` regex that matches wherever the element could start. A custom element that defines its own `expr` should declare one too:
 
 ```python
+from pyparsing import ParserElement
+
+from jira2markdown.markup.base import AbstractMarkup
+
+
 class MyElement(AbstractMarkup):
     @classmethod
     def trigger(cls) -> str | None:
