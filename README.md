@@ -134,7 +134,7 @@ convert("Some Jira text here", elements=elements)
 
 `convert()` builds the grammar once per combination of element list and `usernames` and keeps it in a small LRU cache, so repeated calls are cheap. Changing a `MarkupElements` list (`replace`, `insert_after`, `remove`) gives a new cache key automatically; if you change an element class in place, call `jira2markdown.parser.clear_cache()`.
 
-Text that cannot contain any markup is returned without parsing. For this, every element declares a `trigger()` regex that matches wherever the element could start. A custom element that defines its own `expr` should declare one too:
+Text that cannot contain any markup is returned without parsing. For this, every element declares a `trigger()` regex that matches wherever the element could start. It is a necessary condition: if the trigger finds nothing in the text, the element must not be able to match anywhere. A custom element that defines its own grammar should declare one too:
 
 ```python
 from pyparsing import ParserElement
@@ -151,7 +151,15 @@ class MyElement(AbstractMarkup):
     def expr(self) -> ParserElement: ...
 ```
 
-Without a trigger (the default `None`) the fast path is turned off for that element list and every text is parsed, exactly as before. Subclasses that only override `action` keep the parent trigger.
+Without a trigger (the default `None`) the fast path is turned off for that element list and every text is parsed, exactly as before.
+
+A trigger is used only if it is declared in the class that defines the element's grammar or in a subclass of it. The grammar is shaped by three members:
+
+- `expr`: the pyparsing expression itself;
+- `get_ignore_expr`: the expressions skipped inside quoted elements (bold, strikethrough, etc.);
+- `__init__`: list elements pass their bullet tokens to the base class through it.
+
+A subclass that overrides any of them must declare its own `trigger()`; otherwise the inherited trigger is ignored and the fast path is turned off for its element list. Subclasses that override only `action` or other helpers keep the parent trigger, so replacing the output of a built-in element (as in `CustomColor` above) does not slow anything down.
 
 #### Mutable state in custom elements
 
