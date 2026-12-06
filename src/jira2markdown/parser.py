@@ -28,7 +28,10 @@ class _Grammar:
     markup: Forward
     trigger: re.Pattern[str] | None
     states: list[ResettableState]
-    # Parse state (list indentation) lives in the grammar: one parse at a time.
+    # Parse state (list indentation) lives in the grammar: one parse at a time
+    # across threads. Re-entrant so an element action may call convert() with
+    # the same elements; the nested call resets list state, which is safe only
+    # because List.action resets it at the end of every list anyway.
     lock: threading.RLock = field(default_factory=threading.RLock)
 
 
@@ -59,9 +62,15 @@ def _get_grammar(elements: MarkupElements, usernames: dict[str, str]) -> _Gramma
         if grammar is not None:
             _cache.move_to_end(key)
             return grammar
-        # Copy: the grammar must not follow later changes to the caller's dict.
-        grammar = _build_grammar(elements, dict(usernames))
-        _cache[key] = grammar
+
+    # Build outside the lock (~60 ms) so hits for other keys are not blocked.
+    # Copy: the grammar must not follow later changes to the caller's dict.
+    built = _build_grammar(elements, dict(usernames))
+
+    with _cache_lock:
+        # Another thread may have built the same key meanwhile: keep the first.
+        grammar = _cache.setdefault(key, built)
+        _cache.move_to_end(key)
         while len(_cache) > GRAMMAR_CACHE_SIZE:
             _cache.popitem(last=False)
         return grammar

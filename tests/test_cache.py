@@ -307,3 +307,45 @@ class TestTriggerRegressions:
 
         assert EscSpecialChars.__doc__ is not None
         assert "Escapes" in EscSpecialChars.__doc__
+
+    def test_cache_hit_not_blocked_by_build(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        convert("*warm*")  # default grammar is cached
+        building = threading.Event()
+        release = threading.Event()
+        real_build = parser_module._build_grammar
+
+        def slow_build(elements: MarkupElements, usernames: dict[str, str]) -> parser_module._Grammar:
+            building.set()
+            release.wait(5)
+            return real_build(elements, usernames)
+
+        monkeypatch.setattr(parser_module, "_build_grammar", slow_build)
+        builder = threading.Thread(target=convert, args=("[~a]",), kwargs={"usernames": {"a": "Alice"}})
+        builder.start()
+        assert building.wait(5)
+        results: list[str] = []
+        hit = threading.Thread(target=lambda: results.append(convert("*bold*")))
+        try:
+            # The default grammar is served while another key is being built.
+            hit.start()
+            hit.join(2)
+            assert not hit.is_alive(), "cache hit waited for an unrelated build"
+            assert results == ["**bold**"]
+        finally:
+            release.set()
+            builder.join()
+
+    def test_concurrent_build_keeps_one_grammar(self) -> None:
+        barrier = threading.Barrier(4)
+        grammars: list[parser_module._Grammar] = []
+
+        def worker() -> None:
+            barrier.wait()
+            grammars.append(parser_module._get_grammar(MarkupElements(), {"x": "y"}))
+
+        threads = [threading.Thread(target=worker) for _ in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert len({id(g) for g in grammars}) == 1
