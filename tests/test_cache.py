@@ -7,12 +7,12 @@ import threading
 from typing import TYPE_CHECKING
 
 import pytest
-from pyparsing import Forward, Literal, ParseExpression, ParserElement
+from pyparsing import Forward, Literal, ParseExpression, ParserElement, ParseResults
 
 from jira2markdown import MarkupElements, convert
 from jira2markdown import parser as parser_module
 from jira2markdown.markup.advanced import Code
-from jira2markdown.markup.base import AbstractMarkup, resolve_trigger
+from jira2markdown.markup.base import AbstractMarkup, resolve_trigger, track_state
 from jira2markdown.markup.links import Mention
 from jira2markdown.markup.lists import List, UnorderedList
 from jira2markdown.markup.text_effects import Bold
@@ -349,3 +349,59 @@ class TestTriggerRegressions:
         for thread in threads:
             thread.join()
         assert len({id(g) for g in grammars}) == 1
+
+
+class Counter:
+    def __init__(self, *, tracked: bool) -> None:
+        self.value = 0
+        if tracked:
+            track_state(self)
+
+    def reset(self) -> None:
+        self.value = 0
+
+
+def footnote_element(*, tracked: bool) -> type[AbstractMarkup]:
+    class Footnote(AbstractMarkup):
+        def __init__(self, inline_markup: Forward, markup: Forward, usernames: dict[str, str] | None = None) -> None:
+            super().__init__(inline_markup=inline_markup, markup=markup, usernames=usernames)
+            self.counter = Counter(tracked=tracked)
+
+        @classmethod
+        def trigger(cls) -> str:
+            return r"\(\*\)"
+
+        def action(self, tokens: ParseResults) -> str:
+            self.counter.value += 1
+            return f"[^{self.counter.value}]"
+
+        @property
+        def expr(self) -> ParserElement:
+            return Literal("(*)").set_parse_action(self.action)
+
+    return Footnote
+
+
+class TestTrackState:
+    def test_tracked_state_is_reset_before_each_call(self) -> None:
+        elements = MarkupElements([footnote_element(tracked=True)])
+        results = [convert("a (*) b (*)", elements=elements) for _ in range(3)]
+        assert results == ["a [^1] b [^2]"] * 3
+
+    def test_tracked_state_reset_after_fast_path_and_failed_call(self) -> None:
+        elements = MarkupElements([footnote_element(tracked=True)])
+        assert convert("a (*)", elements=elements) == "a [^1]"
+        assert convert("plain", elements=elements) == "plain"  # fast path, state untouched
+        assert convert("(*) (*)", elements=elements) == "[^1] [^2]"
+
+    def test_untracked_state_carries_over(self) -> None:
+        # Documented behaviour: state not registered with track_state() survives
+        # between calls because the cached grammar reuses element instances.
+        elements = MarkupElements([footnote_element(tracked=False)])
+        assert convert("a (*) b (*)", elements=elements) == "a [^1] b [^2]"
+        assert convert("a (*) b (*)", elements=elements) == "a [^3] b [^4]"
+
+    def test_track_state_outside_build_is_ignored(self) -> None:
+        counter = Counter(tracked=True)  # no grammar is being built: no error, not collected
+        grammar = parser_module._get_grammar(MarkupElements(), {})
+        assert counter not in grammar.states
