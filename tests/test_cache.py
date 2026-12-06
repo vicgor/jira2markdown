@@ -12,8 +12,9 @@ from pyparsing import Forward, Literal, ParseExpression, ParserElement
 from jira2markdown import MarkupElements, convert
 from jira2markdown import parser as parser_module
 from jira2markdown.markup.advanced import Code
-from jira2markdown.markup.base import AbstractMarkup
+from jira2markdown.markup.base import AbstractMarkup, resolve_trigger
 from jira2markdown.markup.links import Mention
+from jira2markdown.markup.lists import List, UnorderedList
 from jira2markdown.markup.text_effects import Bold
 
 if TYPE_CHECKING:
@@ -242,3 +243,56 @@ class TestTriggerRegressions:
     def test_fast_path_matches_parser_for_unicode_spaces(self, token: str, space: str) -> None:
         text = f"a {token}{space}x{token} b"
         assert convert(text) == fresh_convert(text)
+
+    def test_subclass_overriding_init_must_declare_trigger(self) -> None:
+        class PlusList(UnorderedList):
+            def __init__(
+                self, inline_markup: Forward, markup: Forward, usernames: dict[str, str] | None = None
+            ) -> None:
+                List.__init__(
+                    self,
+                    nested_token="#",
+                    nested_indent=2,
+                    tokens="+",
+                    indent=2,
+                    bullet="-",
+                    inline_markup=inline_markup,
+                    markup=markup,
+                    usernames=usernames,
+                )
+
+        elements = MarkupElements()
+        elements.replace(UnorderedList, PlusList)
+        assert resolve_trigger(PlusList) is None
+        assert elements.trigger_pattern() is None
+        assert convert("+ item\n++ nested", elements=elements) == "- item\n  - nested"
+
+    def test_subclass_overriding_init_with_own_trigger_keeps_fast_path(self) -> None:
+        class PlusList(UnorderedList):
+            @classmethod
+            def trigger(cls) -> str:
+                return r"(?m:^[ \t]*\#?\++ )"
+
+            def __init__(
+                self, inline_markup: Forward, markup: Forward, usernames: dict[str, str] | None = None
+            ) -> None:
+                List.__init__(
+                    self,
+                    nested_token="#",
+                    nested_indent=2,
+                    tokens="+",
+                    indent=2,
+                    bullet="-",
+                    inline_markup=inline_markup,
+                    markup=markup,
+                    usernames=usernames,
+                )
+
+        elements = MarkupElements()
+        elements.replace(UnorderedList, PlusList)
+        assert elements.trigger_pattern() is not None
+        assert convert("+ item\n++ nested", elements=elements) == "- item\n  - nested"
+
+    def test_all_default_elements_have_triggers(self) -> None:
+        missing = [e.__name__ for e in MarkupElements() if resolve_trigger(e) is None]
+        assert missing == []

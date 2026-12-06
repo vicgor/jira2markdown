@@ -76,8 +76,9 @@ class AbstractMarkup(ABC):
 
         ``None`` (the default) means "unknown" and disables that shortcut for
         any element list that contains this element. Override ``trigger``
-        together with ``expr`` or ``get_ignore_expr``: a trigger inherited from
-        a class above the one that defines the grammar is not used.
+        together with ``__init__``, ``expr`` or ``get_ignore_expr``: a trigger
+        inherited from a class above the one that defines the grammar is not
+        used.
         """
         return None
 
@@ -86,7 +87,9 @@ class AbstractMarkup(ABC):
     def expr(self) -> ParserElement: ...
 
 
-_GRAMMAR_ATTRS = ("expr", "get_ignore_expr")
+# Members that shape what an element matches. ``__init__`` counts too: list
+# elements pass their bullet tokens to the base class through it.
+_GRAMMAR_ATTRS = ("__init__", "expr", "get_ignore_expr")
 
 
 def resolve_trigger(element: type[AbstractMarkup]) -> str | None:
