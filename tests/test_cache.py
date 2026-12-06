@@ -164,8 +164,13 @@ class TestFastPath:
 
     def test_fuzz_fast_path_is_sound(self) -> None:
         """Wherever the fast path would fire, the parser leaves the text as is."""
-        alphabet = list("ab ж1\n\t.,:;()'\"/=") + list("*-_#+^~?!|[]{}\\") + ["h1. ", "bq. ", "{color:red}", "--", "??"]
-        weights = [6] * 17 + [1] * 15 + [1] * 5
+        plain = list("abAHQ ж1\n\t\r.,:;()'\"/=")
+        # Whitespace pyparsing does not treat as White(): NBSP, em space, etc.
+        odd_spaces = ["\xa0", "\u2003", "\u3000", "\f", "\v"]
+        special = list("*-_#+^~?!|[]{}\\")
+        snippets = ["h1. ", "H1. ", "bq. ", "{color:red}", "{COLOR:red}", "--", "??"]
+        alphabet = plain + odd_spaces + special + snippets
+        weights = [6] * len(plain) + [2] * len(odd_spaces) + [1] * len(special) + [1] * len(snippets)
         trigger = parser_module._get_grammar(MarkupElements(), {}).trigger
         assert trigger is not None
         rng = random.Random(20261206)
