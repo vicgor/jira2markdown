@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **Custom elements with mutable state:** `convert()` now reuses cached element instances, so state kept on an element (counters, collected items) is no longer reset between calls. Register it with `jira2markdown.markup.base.track_state(obj)` (any object with `reset()`) to have it reset before every call; see "Mutable state in custom elements" in the README. Built-in elements are not affected
+
 ### Performance
 
 - Cache the built grammar per `(MarkupElements, usernames)` pair (LRU, 32 entries) instead of rebuilding it on every `convert()` call; a short comment drops from ~55 ms to ~6 ms

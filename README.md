@@ -153,6 +153,45 @@ class MyElement(AbstractMarkup):
 
 Without a trigger (the default `None`) the fast path is turned off for that element list and every text is parsed, exactly as before. Subclasses that only override `action` keep the parent trigger.
 
+#### Mutable state in custom elements
+
+A cached grammar reuses the same element instances across `convert()` calls. In 0.7.0 and earlier every call created fresh instances, so state kept on an element (a counter, a list of collected items) started clean each time; now it carries over to the next call. Register such state with `track_state()`: any object with a `reset()` method passed to it while the grammar is built is reset before every `convert()` call.
+
+```python
+from pyparsing import Literal, ParserElement, ParseResults
+
+from jira2markdown.markup.base import AbstractMarkup, track_state
+
+
+class FootnoteCounter:
+    def __init__(self) -> None:
+        self.value = 0
+        track_state(self)
+
+    def reset(self) -> None:
+        self.value = 0
+
+
+class Footnote(AbstractMarkup):
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.counter = FootnoteCounter()
+
+    @classmethod
+    def trigger(cls) -> str | None:
+        return r"\(\*\)"
+
+    def action(self, tokens: ParseResults) -> str:
+        self.counter.value += 1
+        return f"[^{self.counter.value}]"
+
+    @property
+    def expr(self) -> ParserElement:
+        return Literal("(*)").set_parse_action(self.action)
+```
+
+Without `track_state()` the second `convert("a (*) b (*)", elements=MarkupElements([Footnote]))` would return `a [^3] b [^4]` instead of `a [^1] b [^2]`. Built-in elements already register their state (list indentation).
+
 ---
 
 ## Conversion Tables
