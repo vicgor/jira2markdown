@@ -441,3 +441,51 @@ class TestElementsSubclass:
 
         convert("*x*", elements=Plain())
         assert len(parser_module._cache) == 1
+
+
+class TestNestedConvert:
+    @staticmethod
+    def nested_elements(nested_text: str) -> MarkupElements:
+        footnote = footnote_element(tracked=True)
+
+        class FootnoteWithInclude(footnote):  # type: ignore[valid-type,misc]
+            @classmethod
+            def trigger(cls) -> str:
+                return r"\(\*\)|\{include\}"
+
+            def include(self) -> str:
+                return convert(nested_text, elements=elements)
+
+            @property
+            def expr(self) -> ParserElement:
+                footnote_expr: ParserElement = super().expr
+                return footnote_expr | Literal("{include}").set_parse_action(self.include)
+
+        elements = MarkupElements([FootnoteWithInclude])
+        return elements
+
+    def test_nested_call_does_not_reset_outer_state(self) -> None:
+        elements = self.nested_elements("(*)")
+        # 0.7.0 semantics: the nested call counts on its own, the outer goes on.
+        assert convert("(*) (*) {include} (*)", elements=elements) == "[^1] [^2] [^1] [^3]"
+        assert convert("(*) {include}", elements=elements) == "[^1] [^1]"
+
+    def test_nested_fast_path(self) -> None:
+        elements = self.nested_elements("plain")
+        assert convert("(*) {include} (*)", elements=elements) == "[^1] plain [^2]"
+
+    def test_depth_restored_after_error(self) -> None:
+        grammar = parser_module._get_grammar(MarkupElements(), {})
+
+        def boom(*args: object, **kwargs: object) -> str:
+            raise RuntimeError("boom")
+
+        original = grammar.markup.transform_string
+        grammar.markup.transform_string = boom  # type: ignore[method-assign]
+        try:
+            with pytest.raises(RuntimeError):
+                convert("*x*")
+        finally:
+            grammar.markup.transform_string = original  # type: ignore[method-assign]
+        assert grammar.depth == 0
+        assert convert("*x*") == "**x**"

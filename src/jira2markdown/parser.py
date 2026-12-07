@@ -28,11 +28,12 @@ class _Grammar:
     markup: Forward
     trigger: re.Pattern[str] | None
     states: list[ResettableState]
-    # Parse state (list indentation) lives in the grammar: one parse at a time
-    # across threads. Re-entrant so an element action may call convert() with
-    # the same elements; the nested call resets list state, which is safe only
-    # because List.action resets it at the end of every list anyway.
+    # Parse state (list indentation, track_state()) lives in the grammar: one
+    # parse at a time across threads. Re-entrant so that an element action can
+    # call convert() with the same elements; that nested call sees depth > 0
+    # and parses with a fresh grammar instead of resetting the outer state.
     lock: threading.RLock = field(default_factory=threading.RLock)
+    depth: int = 0
 
 
 _cache: OrderedDict[_CacheKey, _Grammar] = OrderedDict()
@@ -103,6 +104,13 @@ def convert(text: str, usernames: dict[str, str] | None = None, elements: Markup
         return text
 
     with grammar.lock:
-        for state in grammar.states:
-            state.reset()
-        return grammar.markup.transform_string(text)
+        if grammar.depth:
+            # Nested convert() from an element action of this very grammar.
+            return _build_grammar(elements, dict(usernames)).markup.transform_string(text)
+        grammar.depth += 1
+        try:
+            for state in grammar.states:
+                state.reset()
+            return grammar.markup.transform_string(text)
+        finally:
+            grammar.depth -= 1
