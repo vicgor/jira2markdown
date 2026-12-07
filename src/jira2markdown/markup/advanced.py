@@ -18,6 +18,10 @@ from jira2markdown.markup.base import AbstractMarkup
 
 
 class Noformat(AbstractMarkup):
+    @classmethod
+    def trigger(cls) -> str:
+        return r"\{noformat"
+
     def action(self, tokens: ParseResults) -> str:
         text = tokens.text.strip("\n")
         return f"```\n{text}\n```"
@@ -30,6 +34,10 @@ class Noformat(AbstractMarkup):
 
 
 class Code(AbstractMarkup):
+    @classmethod
+    def trigger(cls) -> str:
+        return r"\{code"
+
     def action(self, tokens: ParseResults) -> str:
         lang = tokens.lang
         text = tokens.text.strip("\n")
@@ -50,6 +58,10 @@ class Code(AbstractMarkup):
 
 
 class Panel(AbstractMarkup):
+    @classmethod
+    def trigger(cls) -> str:
+        return r"\{panel"
+
     def action(self, tokens: ParseResults) -> str:
         for param, value in tokens.get("params", []):  # type: ignore[no-untyped-call]
             if param.lower() == "title":

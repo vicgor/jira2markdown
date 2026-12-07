@@ -42,6 +42,19 @@ class QuotedElement(AbstractMarkup):
             self.QUOTE_CHAR + self.inline_markup.transform_string(tokens[0]) + (self.END_QUOTE_CHAR or self.QUOTE_CHAR)
         )
 
+    @classmethod
+    def trigger(cls) -> str:
+        # Opening TOKEN after a non-word char (or at the start), followed by a
+        # char that is neither pyparsing whitespace (" \t\r\n", as checked by
+        # ``~White()``) nor a TOKEN char, and a later TOKEN. Not ``\s``: it
+        # also covers NBSP, \f, \v etc., which the grammar accepts.
+        # The later TOKEN may sit on another line only via an ignored element
+        # ({color}, links, mentions, images, attachments), whose own triggers
+        # cover that case.
+        token = re.escape(cls.TOKEN)
+        token_chars = re.escape("".join(sorted(set(cls.TOKEN))))
+        return rf"(?<!\w){token}[^ \t\r\n{token_chars}](?s:.*){token}"
+
     def get_ignore_expr(self) -> ParserElement:
         return Color(**self.init_kwargs).expr
 
@@ -72,6 +85,12 @@ class Strikethrough(QuotedElement):
     TOKEN = "-"
     QUOTE_CHAR = "~~"
 
+    @classmethod
+    def trigger(cls) -> str:
+        # Every extra ignored element starts with "{", "[" or "!", which the
+        # triggers of those elements already cover.
+        return super().trigger()
+
     def get_ignore_expr(self) -> ParserElement:
         return (
             Color(**self.init_kwargs).expr
@@ -99,6 +118,12 @@ class Superscript(QuotedElement):
     QUOTE_CHAR = "<sup>"
     END_QUOTE_CHAR = "</sup>"
 
+    @classmethod
+    def trigger(cls) -> str:
+        # Every extra ignored element starts with "{", "[" or "!", which the
+        # triggers of those elements already cover.
+        return super().trigger()
+
     def get_ignore_expr(self) -> ParserElement:
         return Color(**self.init_kwargs).expr | Attachment(**self.init_kwargs).expr
 
@@ -108,11 +133,21 @@ class Subscript(QuotedElement):
     QUOTE_CHAR = "<sub>"
     END_QUOTE_CHAR = "</sub>"
 
+    @classmethod
+    def trigger(cls) -> str:
+        # Every extra ignored element starts with "{", "[" or "!", which the
+        # triggers of those elements already cover.
+        return super().trigger()
+
     def get_ignore_expr(self) -> ParserElement:
         return Color(**self.init_kwargs).expr | Mention(**self.init_kwargs).expr
 
 
 class Color(AbstractMarkup):
+    @classmethod
+    def trigger(cls) -> str:
+        return r"\{color:"
+
     def action(self, tokens: ParseResults) -> str:
         text = self.inline_markup.transform_string(tokens.text)
 
@@ -154,6 +189,10 @@ class Color(AbstractMarkup):
 class Quote(AbstractMarkup):
     is_inline_element = False
 
+    @classmethod
+    def trigger(cls) -> str:
+        return r"bq\. "
+
     def action(self, tokens: ParseResults) -> str:
         return self.inline_markup.transform_string(tokens.text)
 
@@ -172,6 +211,10 @@ class Quote(AbstractMarkup):
 
 
 class BlockQuote(AbstractMarkup):
+    @classmethod
+    def trigger(cls) -> str:
+        return r"\{quote\}"
+
     def action(self, tokens: ParseResults) -> str:
         text = self.markup.transform_string("\n".join([line.lstrip() for line in tokens[0].strip().splitlines()]))
         return "\n".join([f"> {line}" for line in text.splitlines()])
@@ -182,6 +225,10 @@ class BlockQuote(AbstractMarkup):
 
 
 class Monospaced(AbstractMarkup):
+    @classmethod
+    def trigger(cls) -> str:
+        return r"\{\{"
+
     def action(self, tokens: ParseResults) -> str:
         return f"`{tokens[0]}`"
 
@@ -194,6 +241,10 @@ class EscSpecialChars(AbstractMarkup):
     """
     Escapes '*' characters that are not a part of any expression grammar
     """
+
+    @classmethod
+    def trigger(cls) -> str:
+        return r"\*"
 
     @property
     def expr(self) -> ParserElement:

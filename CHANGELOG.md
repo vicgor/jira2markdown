@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Features
+
+- `AbstractMarkup.trigger()` classmethod: a regex that matches wherever the element could start; `None` (default) turns the plain-text fast path off for element lists containing it. A trigger inherited past an override of `__init__`, `expr` or `get_ignore_expr` is ignored
+- `MarkupElements.trigger_pattern()`: the combined trigger of all elements as a compiled regex, or `None` when the fast path is not safe (an element without a trigger, or a subclass overriding `MarkupElements.expr`)
+- `jira2markdown.markup.base.track_state(obj)` and `collect_states()`: register per-grammar mutable state (any object with `reset()`) so it is reset before every `convert()` call
+- `jira2markdown.parser.clear_cache()` drops cached grammars, e.g. after changing an element class in place; `jira2markdown.parser.GRAMMAR_CACHE_SIZE` sets the LRU size (32)
+
+### Changed
+
+- **Custom elements with mutable state:** `convert()` now reuses cached element instances, so state kept on an element (counters, collected items) is no longer reset between calls. Register it with `jira2markdown.markup.base.track_state(obj)` (any object with `reset()`) to have it reset before every call; see "Mutable state in custom elements" in the README. Built-in elements are not affected
+
+### Performance
+
+- Cache the built grammar per `(MarkupElements, usernames)` pair (LRU, 32 entries) instead of rebuilding it on every `convert()` call; a short comment drops from ~55 ms to ~6 ms
+- Skip parsing entirely when no element can match: every element declares a `trigger()` regex, and text without any trigger is returned unchanged (~62 ms → ~0.01 ms for plain text)
+- `convert()` is thread-safe: parse state of a cached grammar (list indentation) is reset before each call under a per-grammar lock
+
 ## [0.7.0] - 2026-06-14
 
 ### Features

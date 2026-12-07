@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from pyparsing import Forward, MatchFirst, ParseExpression
 
 from jira2markdown.markup.advanced import Code, Noformat, Panel
+from jira2markdown.markup.base import resolve_trigger
 from jira2markdown.markup.headings import Headings
 from jira2markdown.markup.images import Image
 from jira2markdown.markup.links import Attachment, Link, MailTo, Mention
@@ -104,3 +106,42 @@ class MarkupElements:
         return MatchFirst(
             [element(inline_markup=inline_markup, markup=markup, usernames=usernames).expr for element in elements],
         )
+
+    def trigger_pattern(self) -> re.Pattern[str] | None:
+        """Regex that finds every place where some element could match.
+
+        Returns ``None`` when the shortcut is not safe: an element has no
+        trigger of its own, or a subclass overrides :meth:`expr`.
+        """
+        if type(self).expr is not MarkupElements.expr:
+            return None
+        patterns = []
+        for element in self._elements:
+            pattern = resolve_trigger(element)
+            if pattern is None:
+                return None
+            patterns.append(_checked_trigger(element, pattern))
+        if not patterns:
+            return None
+        return re.compile("|".join(patterns))
+
+
+def _checked_trigger(element: type[AbstractMarkup], pattern: str) -> str:
+    """Wrap a trigger for joining; name the element if the regex is unusable."""
+    try:
+        re.compile(pattern)
+    except re.error as exc:
+        msg = f"{element.__name__}.trigger() is not a valid regex: {exc}"
+        raise ValueError(msg) from exc
+    wrapped = f"(?:{pattern})"
+    try:
+        re.compile(wrapped)
+    except re.error as exc:
+        # Triggers are joined into one regex: global flags such as "(?i)" are
+        # only allowed at its very start. Scoped flags "(?i:...)" work.
+        msg = (
+            f"{element.__name__}.trigger() cannot be combined with other triggers: {exc}. "
+            'Use scoped inline flags, e.g. "(?i:foo)" instead of "(?i)foo".'
+        )
+        raise ValueError(msg) from exc
+    return wrapped

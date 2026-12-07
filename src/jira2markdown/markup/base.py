@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, TypedDict
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import TYPE_CHECKING, Protocol, TypedDict
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from pyparsing import Forward, ParserElement
 
 
@@ -11,6 +15,42 @@ class MarkupContext(TypedDict):
     inline_markup: Forward
     markup: Forward
     usernames: dict[str, str]
+
+
+class ResettableState(Protocol):
+    """Mutable parse state that must start clean on every ``convert()`` call."""
+
+    def reset(self) -> None: ...
+
+
+_collected_states: ContextVar[list[ResettableState] | None] = ContextVar("_collected_states", default=None)
+
+
+def track_state(state: ResettableState) -> None:
+    """Register parse state created while a grammar is being built.
+
+    A cached grammar is reused across ``convert()`` calls, so any state an
+    element keeps between parse steps is reset before each call.
+
+    Only calls made while the grammar is being built (from an element's
+    ``__init__`` or ``expr``) are collected. Outside of that, e.g. for state
+    created lazily inside ``action``, the call is silently ignored and the
+    state is not reset.
+    """
+    collected = _collected_states.get()
+    if collected is not None:
+        collected.append(state)
+
+
+@contextmanager
+def collect_states() -> Iterator[list[ResettableState]]:
+    """Collect every state passed to :func:`track_state` inside the block."""
+    states: list[ResettableState] = []
+    token = _collected_states.set(states)
+    try:
+        yield states
+    finally:
+        _collected_states.reset(token)
 
 
 class AbstractMarkup(ABC):
@@ -31,6 +71,40 @@ class AbstractMarkup(ABC):
             "usernames": self.usernames,
         }
 
+    @classmethod
+    def trigger(cls) -> str | None:
+        """Regex that matches wherever this element could start a match.
+
+        It is a necessary condition, not an exact one: if it finds nothing in
+        the text, the element cannot match anywhere. ``convert()`` returns text
+        unchanged when no element's trigger matches, without running the parser.
+
+        ``None`` (the default) means "unknown" and disables that shortcut for
+        any element list that contains this element. Override ``trigger``
+        together with ``__init__``, ``expr`` or ``get_ignore_expr``: a trigger
+        inherited from a class above the one that defines the grammar is not
+        used.
+        """
+        return None
+
     @property
     @abstractmethod
     def expr(self) -> ParserElement: ...
+
+
+# Members that shape what an element matches. ``__init__`` counts too: list
+# elements pass their bullet tokens to the base class through it.
+_GRAMMAR_ATTRS = ("__init__", "expr", "get_ignore_expr")
+
+
+def resolve_trigger(element: type[AbstractMarkup]) -> str | None:
+    """Return the element's trigger if it is defined for its own grammar."""
+    mro = element.__mro__
+
+    def defined_at(name: str) -> int:
+        return next((i for i, klass in enumerate(mro) if name in vars(klass)), len(mro))
+
+    grammar_at = min(defined_at(name) for name in _GRAMMAR_ATTRS)
+    if defined_at("trigger") > grammar_at:
+        return None
+    return element.trigger()

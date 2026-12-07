@@ -22,6 +22,10 @@ from jira2markdown.markup.base import AbstractMarkup
 
 
 class MailTo(AbstractMarkup):
+    @classmethod
+    def trigger(cls) -> str:
+        return r"\["
+
     def action(self, tokens: ParseResults) -> str:
         alias = self.markup.transform_string(getattr(tokens, "alias", ""))
         email = tokens.email
@@ -44,6 +48,10 @@ class MailTo(AbstractMarkup):
 
 class Link(AbstractMarkup):
     URL_PREFIXES = ["http", "ftp"]
+
+    @classmethod
+    def trigger(cls) -> str:
+        return r"\["
 
     def action(self, tokens: ParseResults) -> str:
         alias = self.markup.transform_string(getattr(tokens, "alias", ""))
@@ -69,6 +77,10 @@ class Link(AbstractMarkup):
 
 
 class Attachment(AbstractMarkup):
+    @classmethod
+    def trigger(cls) -> str:
+        return r"\[\^"
+
     def action(self, tokens: ParseResults) -> str:
         return f"[{tokens.filename}]({tokens.filename})"
 
@@ -78,6 +90,10 @@ class Attachment(AbstractMarkup):
 
 
 class Mention(AbstractMarkup):
+    @classmethod
+    def trigger(cls) -> str:
+        return r"\["
+
     def action(self, tokens: ParseResults) -> str:
         username = self.usernames.get(tokens.accountid)
         return f"@{tokens.accountid}" if username is None else f"@{username}"
