@@ -388,11 +388,32 @@ class TestTrackState:
         results = [convert("a (*) b (*)", elements=elements) for _ in range(3)]
         assert results == ["a [^1] b [^2]"] * 3
 
-    def test_tracked_state_reset_after_fast_path_and_failed_call(self) -> None:
+    def test_tracked_state_reset_after_fast_path(self) -> None:
         elements = MarkupElements([footnote_element(tracked=True)])
         assert convert("a (*)", elements=elements) == "a [^1]"
         assert convert("plain", elements=elements) == "plain"  # fast path, state untouched
         assert convert("(*) (*)", elements=elements) == "[^1] [^2]"
+
+    def test_tracked_state_reset_after_failed_call(self) -> None:
+        footnote = footnote_element(tracked=True)
+
+        class FailingFootnote(footnote):  # type: ignore[valid-type,misc]
+            @classmethod
+            def trigger(cls) -> str:
+                return r"\(\*\)|\(!\)"
+
+            def fail(self) -> str:
+                raise RuntimeError("element failed")
+
+            @property
+            def expr(self) -> ParserElement:
+                footnote_expr: ParserElement = super().expr
+                return footnote_expr | Literal("(!)").set_parse_action(self.fail)
+
+        elements = MarkupElements([FailingFootnote])
+        with pytest.raises(RuntimeError, match="element failed"):
+            convert("(*) (*) (!)", elements=elements)  # counter left at 2
+        assert convert("(*)", elements=elements) == "[^1]"
 
     def test_untracked_state_carries_over(self) -> None:
         # Documented behaviour: state not registered with track_state() survives
