@@ -159,14 +159,18 @@ A trigger is used only if it is declared in the class that defines the element's
 - `get_ignore_expr`: the expressions skipped inside quoted elements (bold, strikethrough, etc.);
 - `__init__`: list elements pass their bullet tokens to the base class through it.
 
-A subclass that overrides any of them must declare its own `trigger()`; otherwise the inherited trigger is ignored and the fast path is turned off for its element list. Subclasses that override only `action` or other helpers keep the parent trigger, so replacing the output of a built-in element (as in `CustomColor` above) does not slow anything down.
+A subclass that overrides any of them must declare its own `trigger()`; otherwise the inherited trigger is ignored and the fast path is turned off for its element list. Subclasses that override only `action` keep the parent trigger, so replacing the output of a built-in element (as in `CustomColor` above) does not slow anything down.
+
+> **Warning:** only those three members are checked. If a subclass changes what the element matches through anything else (a helper method called from the parent's `expr`, or a class attribute that the parent's `expr` reads but its `trigger()` does not), it keeps the parent trigger. When the new grammar can match text the parent trigger does not find, `convert()` silently returns that text unconverted. Override `trigger()` in such subclasses, or return `None` from it to turn the fast path off.
+
+All triggers of an element list are joined into one regex, so a trigger must be a self-contained pattern. Use scoped inline flags (`(?i:foo)`), not global ones (`(?i)foo`); an unusable trigger raises `ValueError` naming the element on the first `convert()` call.
 
 #### Mutable state in custom elements
 
 A cached grammar reuses the same element instances across `convert()` calls. In 0.7.0 and earlier every call created fresh instances, so state kept on an element (a counter, a list of collected items) started clean each time; now it carries over to the next call. Register such state with `track_state()`: any object with a `reset()` method passed to it while the grammar is built is reset before every `convert()` call.
 
 ```python
-from pyparsing import Literal, ParserElement, ParseResults
+from pyparsing import Forward, Literal, ParserElement, ParseResults
 
 from jira2markdown.markup.base import AbstractMarkup, track_state
 
@@ -181,8 +185,13 @@ class FootnoteCounter:
 
 
 class Footnote(AbstractMarkup):
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
+    def __init__(
+        self,
+        inline_markup: Forward,
+        markup: Forward,
+        usernames: dict[str, str] | None = None,
+    ) -> None:
+        super().__init__(inline_markup=inline_markup, markup=markup, usernames=usernames)
         self.counter = FootnoteCounter()
 
     @classmethod
@@ -199,6 +208,12 @@ class Footnote(AbstractMarkup):
 ```
 
 Without `track_state()` the second `convert("a (*) b (*)", elements=MarkupElements([Footnote]))` would return `a [^3] b [^4]` instead of `a [^1] b [^2]`. Built-in elements already register their state (list indentation).
+
+A few details:
+
+- `track_state()` only registers objects created while the grammar is built (in `__init__` or `expr`). An object created lazily inside `action` is not registered and is not reset.
+- A nested `convert()` called from an element's `action` with the same element list parses with a fresh grammar, so it does not reset the state of the outer call.
+- A `MarkupElements` subclass that overrides `expr` is never cached: its grammar may depend on instance attributes, so it is built for every call, as in 0.7.0.
 
 ---
 

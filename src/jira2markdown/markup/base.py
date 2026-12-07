@@ -31,6 +31,11 @@ def track_state(state: ResettableState) -> None:
 
     A cached grammar is reused across ``convert()`` calls, so any state an
     element keeps between parse steps is reset before each call.
+
+    Only calls made while the grammar is being built (from an element's
+    ``__init__`` or ``expr``) are collected. Outside of that, e.g. for state
+    created lazily inside ``action``, the call is silently ignored and the
+    state is not reset.
     """
     collected = _collected_states.get()
     if collected is not None:
