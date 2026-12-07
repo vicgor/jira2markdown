@@ -405,3 +405,39 @@ class TestTrackState:
         counter = Counter(tracked=True)  # no grammar is being built: no error, not collected
         grammar = parser_module._get_grammar(MarkupElements(), {})
         assert counter not in grammar.states
+
+
+class ToggleBold(MarkupElements):
+    """Grammar depends on an instance attribute the cache key does not see."""
+
+    def __init__(self, *, bold: bool) -> None:
+        super().__init__()
+        self.bold = bold
+
+    def expr(
+        self,
+        inline_markup: Forward,
+        markup: Forward,
+        usernames: dict[str, str],
+        elements: Iterable[type[AbstractMarkup]],
+    ) -> ParseExpression:
+        selected = [e for e in elements if self.bold or e is not Bold]
+        return super().expr(inline_markup, markup, usernames, selected)
+
+
+class TestElementsSubclass:
+    def test_instances_with_different_settings_get_own_grammar(self) -> None:
+        assert convert("*x*", elements=ToggleBold(bold=True)) == "**x**"
+        assert convert("*x*", elements=ToggleBold(bold=False)) == r"\*x\*"
+        assert convert("*x*", elements=ToggleBold(bold=True)) == "**x**"
+
+    def test_subclass_overriding_expr_is_not_cached(self) -> None:
+        convert("*x*", elements=ToggleBold(bold=True))
+        assert parser_module._cache == {}
+
+    def test_subclass_without_expr_override_is_cached(self) -> None:
+        class Plain(MarkupElements):
+            pass
+
+        convert("*x*", elements=Plain())
+        assert len(parser_module._cache) == 1

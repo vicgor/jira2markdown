@@ -76,6 +76,12 @@ def _get_grammar(elements: MarkupElements, usernames: dict[str, str]) -> _Gramma
         return grammar
 
 
+def _is_cacheable(elements: MarkupElements) -> bool:
+    """A subclass overriding ``expr`` may build its grammar from instance
+    attributes the cache key does not see, so such lists are never cached."""
+    return type(elements).expr is MarkupElements.expr
+
+
 def clear_cache() -> None:
     """Drop all cached grammars (e.g. after changing an element class in place)."""
     with _cache_lock:
@@ -85,6 +91,10 @@ def clear_cache() -> None:
 def convert(text: str, usernames: dict[str, str] | None = None, elements: MarkupElements | None = None) -> str:
     usernames = usernames or {}
     elements = elements or MarkupElements()
+
+    if not _is_cacheable(elements):
+        # Same as 0.7.0: a fresh grammar (and fresh element state) per call.
+        return _build_grammar(elements, dict(usernames)).markup.transform_string(text)
 
     grammar = _get_grammar(elements, usernames)
 
