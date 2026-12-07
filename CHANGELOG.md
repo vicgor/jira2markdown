@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-07
+
+Grammar cache and plain-text fast path ([#28](https://github.com/vicgor/jira2markdown/pull/28)).
+
 ### Features
 
 - `AbstractMarkup.trigger()` classmethod: a regex that matches wherever the element could start; `None` (default) turns the plain-text fast path off for element lists containing it. A trigger inherited past an override of `__init__`, `expr` or `get_ignore_expr` is ignored
@@ -191,6 +195,7 @@ All notable changes to this project will be documented in this file.
 - Initial commit ([`e151a98`](https://github.com/vicgor/jira2markdown/commit/e151a984212cfa547c98db727dd3cb67c547b6b7))
 
 [unreleased]: https://github.com/vicgor/jira2markdown/compare/v0.7.0..HEAD
+[0.8.0]: https://github.com/vicgor/jira2markdown/compare/0.7.0...0.8.0
 [0.7.0]: https://github.com/vicgor/jira2markdown/compare/v0.6..v0.7.0
 [0.6]: https://github.com/vicgor/jira2markdown/compare/v0.5..v0.6
 [0.5]: https://github.com/vicgor/jira2markdown/compare/v0.4..v0.5
