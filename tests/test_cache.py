@@ -489,3 +489,34 @@ class TestNestedConvert:
             grammar.markup.transform_string = original  # type: ignore[method-assign]
         assert grammar.depth == 0
         assert convert("*x*") == "**x**"
+
+
+def element_with_trigger(pattern: str) -> type[AbstractMarkup]:
+    class Custom(AbstractMarkup):
+        @classmethod
+        def trigger(cls) -> str:
+            return pattern
+
+        @property
+        def expr(self) -> ParserElement:
+            return Literal("foo").set_parse_action(lambda: "FOO")
+
+    return Custom
+
+
+class TestTriggerValidation:
+    def test_global_flag_gives_clear_error(self) -> None:
+        elements = MarkupElements([Bold, element_with_trigger(r"(?i)foo")])
+        with pytest.raises(ValueError, match=r"Custom\.trigger\(\).*\(\?i:foo\)"):
+            convert("x foo", elements=elements)
+
+    def test_invalid_regex_names_element(self) -> None:
+        elements = MarkupElements([element_with_trigger(r"foo(")])
+        with pytest.raises(ValueError, match=r"Custom\.trigger\(\) is not a valid regex"):
+            convert("x foo", elements=elements)
+
+    def test_scoped_flag_works(self) -> None:
+        elements = MarkupElements([Bold, element_with_trigger(r"(?i:foo)")])
+        assert convert("x foo", elements=elements) == "x FOO"
+        assert convert("x FOO bar", elements=elements) == "x FOO bar"
+        assert convert("plain", elements=elements) == "plain"

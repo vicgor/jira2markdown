@@ -120,7 +120,28 @@ class MarkupElements:
             pattern = resolve_trigger(element)
             if pattern is None:
                 return None
-            patterns.append(f"(?:{pattern})")
+            patterns.append(_checked_trigger(element, pattern))
         if not patterns:
             return None
         return re.compile("|".join(patterns))
+
+
+def _checked_trigger(element: type[AbstractMarkup], pattern: str) -> str:
+    """Wrap a trigger for joining; name the element if the regex is unusable."""
+    try:
+        re.compile(pattern)
+    except re.error as exc:
+        msg = f"{element.__name__}.trigger() is not a valid regex: {exc}"
+        raise ValueError(msg) from exc
+    wrapped = f"(?:{pattern})"
+    try:
+        re.compile(wrapped)
+    except re.error as exc:
+        # Triggers are joined into one regex: global flags such as "(?i)" are
+        # only allowed at its very start. Scoped flags "(?i:...)" work.
+        msg = (
+            f"{element.__name__}.trigger() cannot be combined with other triggers: {exc}. "
+            'Use scoped inline flags, e.g. "(?i:foo)" instead of "(?i)foo".'
+        )
+        raise ValueError(msg) from exc
+    return wrapped
