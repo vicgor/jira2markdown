@@ -55,18 +55,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python-version: ["3.12", "3.13", "3.14"]
+        python-version: ["3.12", "3.13", "3.14", "3.15"]
         include:
-          - python-version: "3.14"
-            experimental: true
           # Windows: oldest and newest supported Python only. Path separators,
           # encodings and signals differ by OS, not by Python minor version.
           - os: windows-latest
             python-version: "3.12"
           - os: windows-latest
-            python-version: "3.14"
-            experimental: true
-    continue-on-error: ${{ matrix.experimental == true }}
+            python-version: "3.15"
 
     steps:
       - uses: actions/checkout@v6
@@ -75,7 +71,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "${{ matrix.python-version }}"
-          allow-prereleases: true
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
