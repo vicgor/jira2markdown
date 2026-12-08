@@ -81,7 +81,8 @@ class TestErrorHandling:
 
     def test_file_not_found_shows_path(self) -> None:
         result = runner.invoke(app, ["-f", "/nonexistent/path.txt"])
-        assert "/nonexistent/path.txt" in strip_ansi(result.output)
+        # The CLI prints the parsed Path: backslashes on Windows.
+        assert str(Path("/nonexistent/path.txt")) in strip_ansi(result.output)
 
 
 class TestOutputFlag:
