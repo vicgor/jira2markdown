@@ -8,6 +8,14 @@ All notable changes to this project will be documented in this file.
 
 - CLI: `--file` and piped stdin are read as UTF-8 instead of the locale or console encoding, so UTF-8 Jira exports no longer turn into mojibake or fail on Windows (cp1251, cp1252, ...). A UTF-8 BOM is dropped, and input that is not valid UTF-8 is reported as a usage error instead of a traceback
 
+### Documentation
+
+- The project is maintained independently of [catcombo/jira2markdown](https://github.com/catcombo/jira2markdown): README states the relationship and installs from git tags of this repository, `maintainers` and the LICENSE copyright name the new maintainer, and the original author stays credited
+
+### CI/CD
+
+- Removed the PyPI publish job: the `jira2markdown` name on PyPI belongs to the original project, so publishing from this repository cannot succeed
+
 ## [0.8.0] - 2026-12-07
 
 Grammar cache and plain-text fast path ([#28](https://github.com/vicgor/jira2markdown/pull/28)).
