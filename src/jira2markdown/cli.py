@@ -15,11 +15,10 @@ from jira2markdown import convert
 
 # Let the OS handle SIGPIPE (e.g. jira2markdown -f big.txt | head)
 # instead of Python printing an unhandled BrokenPipeError traceback.
-# AttributeError guard: Windows has no SIGPIPE.
-try:
+# Windows has no SIGPIPE. A sys.platform check, not try/except
+# AttributeError, so that mypy on Windows also knows the branch is skipped.
+if sys.platform != "win32":
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)
-except AttributeError:
-    pass
 
 
 def _version_callback(value: bool) -> None:
