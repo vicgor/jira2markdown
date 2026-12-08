@@ -42,15 +42,29 @@ jobs:
       - name: Type check (mypy)
         run: uv run mypy src/ tests/
 
+      # Platform-specific stubs (e.g. no signal.SIGPIPE on Windows) are only
+      # checked for the platform mypy runs on; check Windows explicitly.
+      - name: Type check for Windows (mypy)
+        run: uv run mypy --platform win32 src/ tests/
+
   test:
-    runs-on: ubuntu-latest
+    name: test (${{ matrix.os }}, ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         python-version: ["3.12", "3.13", "3.14"]
         include:
           - python-version: "3.14"
+            experimental: true
+          # Windows: oldest and newest supported Python only. Path separators,
+          # encodings and signals differ by OS, not by Python minor version.
+          - os: windows-latest
+            python-version: "3.12"
+          - os: windows-latest
+            python-version: "3.14"
             experimental: true
     continue-on-error: ${{ matrix.experimental == true }}
 
