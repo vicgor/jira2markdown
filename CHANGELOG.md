@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Bug Fixes
+
+- CLI: `--file` and piped stdin are read as UTF-8 instead of the locale or console encoding, so UTF-8 Jira exports no longer turn into mojibake or fail on Windows (cp1251, cp1252, ...). A UTF-8 BOM is dropped, and input that is not valid UTF-8 is reported as a usage error instead of a traceback
+
 ## [0.8.0] - 2026-12-07
 
 Grammar cache and plain-text fast path ([#28](https://github.com/vicgor/jira2markdown/pull/28)).
