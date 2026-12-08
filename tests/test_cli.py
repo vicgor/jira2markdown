@@ -1,4 +1,7 @@
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import typer
@@ -52,6 +55,66 @@ class TestFileInput:
         assert result.output == "# Title\n**bold**"
 
 
+class TestFileEncoding:
+    def test_utf8_cyrillic(self, tmp_path: Path) -> None:
+        f = tmp_path / "input.txt"
+        f.write_bytes("h1. Привет\n*жирный*".encode())
+        result = runner.invoke(app, ["-f", str(f)])
+        assert result.exit_code == 0
+        assert result.output == "# Привет\n**жирный**"
+
+    def test_utf8_bom_is_stripped(self, tmp_path: Path) -> None:
+        # Notepad on Windows saves UTF-8 with a BOM; it must not hide the heading.
+        f = tmp_path / "input.txt"
+        f.write_bytes(b"\xef\xbb\xbf" + "h1. Заголовок".encode())
+        result = runner.invoke(app, ["-f", str(f)])
+        assert result.exit_code == 0
+        assert result.output == "# Заголовок"
+
+    def test_crlf_newlines(self, tmp_path: Path) -> None:
+        f = tmp_path / "input.txt"
+        f.write_bytes(b"h1. Title\r\n*bold*")
+        result = runner.invoke(app, ["-f", str(f)])
+        assert result.exit_code == 0
+        assert result.output == "# Title\n**bold**"
+
+    def test_not_utf8_reports_error(self, tmp_path: Path) -> None:
+        f = tmp_path / "input.txt"
+        f.write_bytes("*жирный*".encode("cp1251"))
+        result = runner.invoke(app, ["-f", str(f)])
+        output = strip_ansi(result.output)
+        assert result.exit_code == 2
+        assert "not valid UTF-8" in output
+        assert "input.txt" in output
+
+    def test_does_not_depend_on_locale_encoding(self, tmp_path: Path) -> None:
+        # Reading with the locale's default encoding breaks UTF-8 files on
+        # Windows (cp1251, cp1252, ...). EncodingWarning flags any such read
+        # whatever the locale of the machine running the tests.
+        f = tmp_path / "input.txt"
+        f.write_bytes("*жирный*".encode())
+        out = tmp_path / "out.md"
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-X",
+                "warn_default_encoding",
+                "-W",
+                "error::EncodingWarning",
+                "-m",
+                "jira2markdown.cli",
+                "-f",
+                str(f),
+                "-o",
+                str(out),
+            ],
+            capture_output=True,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr.decode(errors="replace")
+        assert out.read_bytes() == "**жирный**".encode()
+
+
 class TestStdinInput:
     def test_basic(self) -> None:
         result = runner.invoke(app, [], input="*bold*")
@@ -62,6 +125,42 @@ class TestStdinInput:
         result = runner.invoke(app, [], input="h1. Title\n*bold*")
         assert result.exit_code == 0
         assert result.output == "# Title\n**bold**"
+
+
+class TestStdinEncoding:
+    def test_utf8_cyrillic(self) -> None:
+        result = runner.invoke(app, [], input="h1. Привет\n*жирный*".encode())
+        assert result.exit_code == 0
+        assert result.output == "# Привет\n**жирный**"
+
+    def test_utf8_bom_is_stripped(self) -> None:
+        result = runner.invoke(app, [], input=b"\xef\xbb\xbf" + "h1. Заголовок".encode())
+        assert result.exit_code == 0
+        assert result.output == "# Заголовок"
+
+    def test_crlf_newlines(self) -> None:
+        result = runner.invoke(app, [], input=b"h1. Title\r\n*bold*")
+        assert result.exit_code == 0
+        assert result.output == "# Title\n**bold**"
+
+    def test_not_utf8_reports_error(self) -> None:
+        result = runner.invoke(app, [], input="*жирный*".encode("cp1251"))
+        assert result.exit_code == 2
+        assert "not valid UTF-8" in strip_ansi(result.output)
+
+    def test_does_not_depend_on_stdin_encoding(self, tmp_path: Path) -> None:
+        # A pipe is decoded with the console code page on Windows; force a
+        # non-UTF-8 one so the check holds on any machine.
+        out = tmp_path / "out.md"
+        proc = subprocess.run(
+            [sys.executable, "-m", "jira2markdown.cli", "-o", str(out)],
+            input="*жирный*".encode(),
+            capture_output=True,
+            check=False,
+            env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+        )
+        assert proc.returncode == 0, proc.stderr.decode(errors="replace")
+        assert out.read_bytes() == "**жирный**".encode()
 
 
 class TestMutuallyExclusive:

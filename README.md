@@ -64,10 +64,10 @@ Three input modes are supported:
 # 1. Inline text argument
 jira2markdown "{quote}So many books, so little time{quote}"
 
-# 2. File input
+# 2. File input (UTF-8, with or without a BOM)
 jira2markdown -f path/to/file.txt
 
-# 3. Stdin (pipe)
+# 3. Stdin (pipe, UTF-8)
 echo "{quote}So many books, so little time{quote}" | jira2markdown
 ```
 

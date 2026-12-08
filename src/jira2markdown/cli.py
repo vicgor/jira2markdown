@@ -27,6 +27,20 @@ def _version_callback(value: bool) -> None:
         raise typer.Exit
 
 
+def _decode_utf8(data: bytes, error: str, param_hint: str | None = None) -> str:
+    """Decode input as UTF-8 whatever the locale or console encoding is.
+
+    On Windows those are cp1251/cp1252/... and would garble UTF-8 exports
+    from Jira. "utf-8-sig" also drops a BOM (Notepad writes one). Newlines
+    are translated as text mode does, so CRLF input still parses line by line.
+    """
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise typer.BadParameter(f"{error} ({exc})", param_hint=param_hint) from exc
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def main(
     text: Annotated[str | None, typer.Argument(help="Jira markup text to convert")] = None,
     file: Annotated[Path | None, typer.Option("-f", "--file", help="File containing Jira markup")] = None,
@@ -50,11 +64,18 @@ def main(
         content = text
     elif file is not None:
         try:
-            content = file.read_text()
+            data = file.read_bytes()
         except FileNotFoundError:
             raise typer.BadParameter(f"File not found: {file}", param_hint="'--file'")
+        content = _decode_utf8(data, f"File is not valid UTF-8: {file}", param_hint="'--file'")
     elif not sys.stdin.isatty():
-        content = sys.stdin.read()
+        # The raw bytes, not sys.stdin.read(): that decodes a pipe with the
+        # console code page on Windows. No .buffer if stdin was replaced.
+        buffer = getattr(sys.stdin, "buffer", None)
+        if buffer is None:
+            content = sys.stdin.read()
+        else:
+            content = _decode_utf8(buffer.read(), "Input from stdin is not valid UTF-8")
     else:
         raise typer.BadParameter("Provide TEXT, --file, or pipe input via stdin")
 
