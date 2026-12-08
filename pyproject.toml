@@ -10,7 +10,7 @@ authors = [
     { name = "Evgeniy Krysanov", email = "evgeniy.krysanov@gmail.com" },
 ]
 maintainers = [
-    { name = "Evgeniy Krysanov", email = "evgeniy.krysanov@gmail.com" },
+    { name = "Victor Goryachko" },
 ]
 keywords = ["jira", "markdown"]
 classifiers = [

@@ -1,6 +1,6 @@
 # jira2markdown
 
-> **Fork of [catcombo/jira2markdown](https://github.com/catcombo/jira2markdown)** with improvements for use in [jira-cli](https://github.com/vicgor/jira-cli): stricter typing, `uv` compatibility, and `Typer`-based CLI.
+> Based on [catcombo/jira2markdown](https://github.com/catcombo/jira2markdown) by Evgeniy Krysanov and developed independently for [jira-cli](https://github.com/vicgor/jira-cli): stricter typing, `uv` packaging, a `Typer`-based CLI, and a grammar cache with a plain-text fast path. This project is not published to PyPI: the `jira2markdown` package there is the original project.
 
 `jira2markdown` converts [Jira markup](https://jira.atlassian.com/secure/WikiRendererHelpAction.jspa?section=all) to [Markdown](https://spec.commonmark.org/) using parsing expression grammars (pyparsing). The Markdown output follows the [CommonMark specification](https://spec.commonmark.org/) with extensions, making it compatible with YouTrack, GitHub, GitLab, and most other Markdown renderers.
 
@@ -36,22 +36,24 @@
 
 ## Installation
 
+Install from a git tag of this repository. The `cli` extra adds the `jira2markdown` command.
+
+### Via uv (recommended)
+
+```bash
+uv add "jira2markdown @ git+https://github.com/vicgor/jira2markdown@0.8.0"
+```
+
 ### Via pip
 
 ```bash
-pip install jira2markdown
+pip install "jira2markdown @ git+https://github.com/vicgor/jira2markdown@0.8.0"
 ```
 
-### Via uv (recommended for jira-cli projects)
+### As a command-line tool
 
 ```bash
-uv add jira2markdown
-```
-
-### Via pipx (isolated CLI install)
-
-```bash
-pipx install jira2markdown
+uv tool install "jira2markdown[cli] @ git+https://github.com/vicgor/jira2markdown@0.8.0"
 ```
 
 ---
@@ -533,4 +535,4 @@ uv run pytest
 
 ## License
 
-MIT
+MIT. The original code is Copyright (c) 2023 Evgeniy Krysanov; see [LICENSE](LICENSE).
