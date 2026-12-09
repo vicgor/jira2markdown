@@ -18,7 +18,7 @@ All notable changes to this project will be documented in this file.
 
 ## [0.8.0] - 2026-12-07
 
-Grammar cache and plain-text fast path ([#28](https://github.com/vicgor/jira2markdown/pull/28)).
+Grammar cache and plain-text fast path (merge commit [017db31](https://github.com/vicgor/jira2markdown/commit/017db310954baa6d950ab6baed0c8bf8451b63b3)).
 
 ### Features
 
