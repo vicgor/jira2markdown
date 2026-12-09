@@ -100,11 +100,13 @@ def link_destination(target: str) -> str:
 
     A plain destination ends at whitespace and must have balanced parentheses,
     so file names such as ``report (2).xlsx`` break the link. Such targets are
-    wrapped in ``<...>`` (CommonMark), with ``<`` and ``>`` escaped inside.
+    wrapped in ``<...>`` (CommonMark), with ``\\``, ``<`` and ``>`` escaped
+    inside (a trailing backslash would otherwise escape the closing ``>``).
     """
     if not _DESTINATION_SPECIAL.intersection(target):
         return target
-    return "<" + target.replace("<", "\\<").replace(">", "\\>") + ">"
+    escaped = target.replace("\\", "\\\\").replace("<", "\\<").replace(">", "\\>")
+    return f"<{escaped}>"
 
 
 # Members that shape what an element matches. ``__init__`` counts too: list

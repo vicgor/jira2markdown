@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Bug Fixes
 
-- Attachments and images: a file name with spaces, parentheses, `<` or `>` is wrapped in `<...>` in the link target, so `[^report (2).xlsx]` gives `[report (2).xlsx](<report (2).xlsx>)` instead of a broken link. Other names are unchanged
+- Attachments and images: a file name with spaces, parentheses, `<` or `>` is wrapped in `<...>` in the link target (with `\`, `<` and `>` escaped inside), so `[^report (2).xlsx]` gives `[report (2).xlsx](<report (2).xlsx>)` instead of a broken link. Other names are unchanged
 - Images: file names with non-ASCII letters or symbols are converted (`!Снимок экрана 2026-12-02.png|thumbnail!`); only ASCII names were accepted before. The name must not start or end with whitespace, so `Ура! и ещё!` stays text
 - Links: spaces around the URL are ignored, so `[ ABC-1 | https://jira/browse/ABC-1]` (Jira Service Desk notifications) gives `[ABC-1](https://jira/browse/ABC-1)` instead of staying as escaped text
 

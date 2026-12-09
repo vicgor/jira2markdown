@@ -61,7 +61,7 @@ class Link(AbstractMarkup):
 
         # "[ ABC-1 | https://... ]" (Jira Service Desk notifications) is a link too.
         stripped = url.strip()
-        if any(map(stripped.lower().startswith, ["www.", *self.URL_PREFIXES])):
+        if stripped.lower().startswith(("www.", *self.URL_PREFIXES)):
             url = stripped
             alias = alias.strip()
 
