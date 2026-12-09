@@ -266,6 +266,7 @@ A few details:
 | `[^attachment.ext]` | `[attachment.ext](attachment.ext)` |
 | `[http://www.example.com]` | `<http://www.example.com>` |
 | `[Example\|http://example.com]` | `[Example](http://example.com)` |
+| `http://example.com/-path-` (bare URL) | Unchanged: text effects are not applied inside it |
 | `[mailto:box@example.com]` | `<box@example.com>` |
 | `[file:///c:/temp/foo.txt]` | Not converted |
 | `{anchor:anchorname}` | Not converted |

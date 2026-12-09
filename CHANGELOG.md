@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Bug Fixes
+
+- Links: bare URLs (`http://`, `https://`, `ftp://`) are kept as is, so text effects no longer apply inside them: `http://example.com/-path-` stayed `http://example.com/~~path~~` before. New element `jira2markdown.markup.links.Url`, placed after `Link`. Ported from [catcombo/jira2markdown@208dba6](https://github.com/catcombo/jira2markdown/commit/208dba63ab49235ff78b1e55a6d2516c5efc8310); unlike the original, the URL stops at `|`, `[`, `]`, `{`, `}` and a backslash, so a `\\` line break right after a URL is still converted (the original leaves it as `\\`)
+
 ## [0.8.1] - 2026-12-09
 
 Mentions of Jira Server logins with dots and UTF-8 input in the CLI.
