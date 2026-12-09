@@ -92,3 +92,43 @@ class TestMention:
     )
     def test_preceding_punctuation(self, src: str, expected: str) -> None:
         assert convert(src) == expected
+
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            ("[~ivan.petrov], добрый день!", "@ivan.petrov, добрый день!"),
+            ("[~ivan.petrov] , добрый день!", "@ivan.petrov , добрый день!"),
+            ("[~ivan_petrov] hi", "@ivan_petrov hi"),
+            ("[~ivan.petrov@example.com]", "@ivan.petrov@example.com"),
+            ("[~o'brien+jira]", "@o'brien+jira"),
+            ("[~иванов]", "@иванов"),
+            ("see [~a.b].", "see @a.b."),
+            ("[Ivan Petrov|~ivan.petrov]", "@ivan.petrov"),
+        ],
+    )
+    def test_login_characters(self, src: str, expected: str) -> None:
+        # Jira Server logins often contain dots, underscores or an e-mail address.
+        assert convert(src) == expected
+
+    def test_login_with_dot_and_usernames(self) -> None:
+        assert convert("[~ivan.petrov]", {"ivan.petrov": "Ivan Petrov"}) == "@Ivan Petrov"
+
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            ("*[~a.b]*", "**@a.b**"),
+            ("|[~a.b]|x|", "|@a.b|x|\n|---|---|\n"),
+            ("-[~a.b] text-", "~~@a.b text~~"),
+            ("* item [~a.b]", "- item @a.b"),
+        ],
+    )
+    def test_login_with_dot_inside_markup(self, src: str, expected: str) -> None:
+        assert convert(src) == expected
+
+    @pytest.mark.parametrize("src", ["[~]", "[~ a]", "[~a b]", "[~a[b]"])
+    def test_not_a_mention(self, src: str) -> None:
+        assert convert(src) == src
+
+    def test_pipe_in_login_is_not_a_mention(self) -> None:
+        # Not a mention; the pipe is escaped like in any other bracketed text.
+        assert convert("[~a|b]") == r"[~a\|b]"

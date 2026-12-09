@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Bug Fixes
 
 - CLI: `--file` and piped stdin are read as UTF-8 instead of the locale or console encoding, so UTF-8 Jira exports no longer turn into mojibake or fail on Windows (cp1251, cp1252, ...). A UTF-8 BOM is dropped, and input that is not valid UTF-8 is reported as a usage error instead of a traceback
+- Mentions: `[~login]` is converted for logins with dots, underscores, `@`, `+`, an apostrophe or non-ASCII letters (e.g. `[~ivan.petrov]` -> `@ivan.petrov`). Only letters, digits, `:` and `-` were accepted before, so such Jira Server mentions stayed unconverted
 
 ### Documentation
 
