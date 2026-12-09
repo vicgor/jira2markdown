@@ -144,11 +144,16 @@ class TestUrl:
             "HTTPS://EXAMPLE.COM/-A-",
             "go to https://jira/browse/ABC-1.",
             "see http://x/a*b",
-            "nothttp://x/-a-",
+            "<http://x/-a->",
         ],
     )
     def test_bare_url_is_unchanged(self, src: str) -> None:
         assert convert(src) == src
+
+    def test_scheme_inside_a_word(self) -> None:
+        # No left boundary on purpose: "http://..." glued to a word is still a URL,
+        # so text effects stay out of it.
+        assert convert("nothttp://x/-a-") == "nothttp://x/-a-"
 
     @pytest.mark.parametrize(
         "src,expected",
@@ -157,6 +162,8 @@ class TestUrl:
             ("*see http://x/-a-*", "**see http://x/-a-**"),
             ("|http://x/-a-|b|", "|http://x/-a-|b|\n|---|---|\n"),
             ("* item http://x/-a-", "- item http://x/-a-"),
+            ("{{http://x/-a-}}", "`http://x/-a-`"),
+            ("see {{http://x/-a-}} and http://y/-b-", "see `http://x/-a-` and http://y/-b-"),
             ("{color:red}http://x/-a-{color}", '<font color="red">http://x/-a-</font>'),
             ("[x|http://x/-a-] and http://y/-b-", "[x](http://x/-a-) and http://y/-b-"),
             ("!http://x/a.png!", "![http://x/a.png](http://x/a.png)"),

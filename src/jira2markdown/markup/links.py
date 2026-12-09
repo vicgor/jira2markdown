@@ -79,7 +79,13 @@ class Link(AbstractMarkup):
 
 
 class Url(AbstractMarkup):
-    """Keeps a bare URL as is, so text effects don't apply inside it (e.g. ``/-path-``)."""
+    """Keeps a bare URL as is, so text effects don't apply inside it (e.g. ``/-path-``).
+
+    The match also takes trailing punctuation such as ``.``, ``)`` or ``>``
+    (``(http://x/a)`` matches ``http://x/a)``). That is harmless while the URL
+    is returned unchanged; an override that wraps the URL (e.g. in ``<...>``)
+    has to strip such characters itself.
+    """
 
     @classmethod
     def trigger(cls) -> str:
