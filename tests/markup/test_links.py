@@ -132,3 +132,43 @@ class TestMention:
     def test_pipe_in_login_is_not_a_mention(self) -> None:
         # Not a mention; the pipe is escaped like in any other bracketed text.
         assert convert("[~a|b]") == r"[~a\|b]"
+
+
+class TestUrl:
+    @pytest.mark.parametrize(
+        "src",
+        [
+            "See http://example.com/-path- now",
+            "see https://x/y?q=*a*&b=+c+",
+            "see https://x/a^b^c and ftp://x/??a??",
+            "HTTPS://EXAMPLE.COM/-A-",
+            "go to https://jira/browse/ABC-1.",
+            "see http://x/a*b",
+            "nothttp://x/-a-",
+        ],
+    )
+    def test_bare_url_is_unchanged(self, src: str) -> None:
+        assert convert(src) == src
+
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            ("(http://x/-a-) and *bold*", "(http://x/-a-) and **bold**"),
+            ("*see http://x/-a-*", "**see http://x/-a-**"),
+            ("|http://x/-a-|b|", "|http://x/-a-|b|\n|---|---|\n"),
+            ("* item http://x/-a-", "- item http://x/-a-"),
+            ("{color:red}http://x/-a-{color}", '<font color="red">http://x/-a-</font>'),
+            ("[x|http://x/-a-] and http://y/-b-", "[x](http://x/-a-) and http://y/-b-"),
+            ("!http://x/a.png!", "![http://x/a.png](http://x/a.png)"),
+            ("http://x/-a- [~ivan.petrov]", "http://x/-a- @ivan.petrov"),
+        ],
+    )
+    def test_markup_around_url(self, src: str, expected: str) -> None:
+        assert convert(src) == expected
+
+    def test_line_break_after_url(self) -> None:
+        # Jira's "\\" line break right after a URL is still converted.
+        assert convert(r"see http://x/a\\ next") == "see http://x/a\n next"
+
+    def test_not_a_url(self) -> None:
+        assert convert("see http:/x/-a- now") == "see http:/x/~~a~~ now"

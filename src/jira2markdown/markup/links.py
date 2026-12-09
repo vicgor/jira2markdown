@@ -1,3 +1,4 @@
+import re
 from string import punctuation
 
 from pyparsing import (
@@ -75,6 +76,21 @@ class Link(AbstractMarkup):
             + SkipTo("]").set_results_name("url")
             + "]",
         ).set_parse_action(self.action)
+
+
+class Url(AbstractMarkup):
+    """Keeps a bare URL as is, so text effects don't apply inside it (e.g. ``/-path-``)."""
+
+    @classmethod
+    def trigger(cls) -> str:
+        return r"(?i:https?|ftp)://"
+
+    @property
+    def expr(self) -> ParserElement:
+        # Stops at whitespace and at characters that are not valid in a URL but
+        # start Jira markup: "|" (tables), "[" "]" (links), "{" "}" (macros) and
+        # a backslash (the "\\" line break).
+        return Regex(r"(?:https?|ftp)://[^\s|\[\]{}\\]+", flags=re.IGNORECASE)
 
 
 class Attachment(AbstractMarkup):
