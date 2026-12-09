@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-09
+
+Mentions of Jira Server logins with dots and UTF-8 input in the CLI.
+
 ### Bug Fixes
 
 - CLI: `--file` and piped stdin are read as UTF-8 instead of the locale or console encoding, so UTF-8 Jira exports no longer turn into mojibake or fail on Windows (cp1251, cp1252, ...). A UTF-8 BOM is dropped, and input that is not valid UTF-8 is reported as a usage error instead of a traceback
@@ -207,7 +211,8 @@ Grammar cache and plain-text fast path (merge commit [017db31](https://github.co
 
 - Initial commit ([`e151a98`](https://github.com/vicgor/jira2markdown/commit/e151a984212cfa547c98db727dd3cb67c547b6b7))
 
-[unreleased]: https://github.com/vicgor/jira2markdown/compare/v0.7.0..HEAD
+[unreleased]: https://github.com/vicgor/jira2markdown/compare/0.8.1...HEAD
+[0.8.1]: https://github.com/vicgor/jira2markdown/compare/0.8.0...0.8.1
 [0.8.0]: https://github.com/vicgor/jira2markdown/compare/0.7.0...0.8.0
 [0.7.0]: https://github.com/vicgor/jira2markdown/compare/v0.6..v0.7.0
 [0.6]: https://github.com/vicgor/jira2markdown/compare/v0.5..v0.6
