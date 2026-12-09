@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-09
+
+Bare URLs are kept unchanged.
+
 ### Bug Fixes
 
 - Links: bare URLs (`http://`, `https://`, `ftp://`) are kept as is, so text effects no longer apply inside them: `http://example.com/-path-` stayed `http://example.com/~~path~~` before. New element `jira2markdown.markup.links.Url`, placed after `Link`. Ported from [catcombo/jira2markdown@208dba6](https://github.com/catcombo/jira2markdown/commit/208dba63ab49235ff78b1e55a6d2516c5efc8310); unlike the original, the URL stops at `|`, `[`, `]`, `{`, `}` and a backslash, so a `\\` line break right after a URL is still converted (the original leaves it as `\\`)
@@ -215,7 +219,8 @@ Grammar cache and plain-text fast path (merge commit [017db31](https://github.co
 
 - Initial commit ([`e151a98`](https://github.com/vicgor/jira2markdown/commit/e151a984212cfa547c98db727dd3cb67c547b6b7))
 
-[unreleased]: https://github.com/vicgor/jira2markdown/compare/0.8.1...HEAD
+[unreleased]: https://github.com/vicgor/jira2markdown/compare/0.8.2...HEAD
+[0.8.2]: https://github.com/vicgor/jira2markdown/compare/0.8.1...0.8.2
 [0.8.1]: https://github.com/vicgor/jira2markdown/compare/0.8.0...0.8.1
 [0.8.0]: https://github.com/vicgor/jira2markdown/compare/0.7.0...0.8.0
 [0.7.0]: https://github.com/vicgor/jira2markdown/compare/v0.6..v0.7.0
