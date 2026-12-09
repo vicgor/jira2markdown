@@ -46,10 +46,38 @@ class TestLink:
     def test_text(self, src: str, expected: str) -> None:
         assert convert(src) == expected
 
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            # Jira Service Desk notifications put spaces around the pipe.
+            ("[ ABC-1 | https://jira/browse/ABC-1]", "[ABC-1](https://jira/browse/ABC-1)"),
+            ("[text| http://x ]", "[text](http://x)"),
+            ("[ http://x ]", "<http://x>"),
+            ("[ www.x.com]", "<https://www.x.com>"),
+            ("[ *b* | http://x]", "[**b**](http://x)"),
+            ("[a | b]", r"[a \| b]"),
+        ],
+    )
+    def test_spaces_around_url(self, src: str, expected: str) -> None:
+        assert convert(src) == expected
+
 
 class TestAttachment:
     def test_basic_conversion(self) -> None:
         assert convert("[^attachment.ext]") == "[attachment.ext](attachment.ext)"
+
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            ("[^a b (2).xlsx]", "[a b (2).xlsx](<a b (2).xlsx>)"),
+            ("[^report(1).pdf]", "[report(1).pdf](<report(1).pdf>)"),
+            ("[^Документ.docx]", "[Документ.docx](Документ.docx)"),
+            ("[^a<b>.txt]", r"[a<b>.txt](<a\<b\>.txt>)"),
+        ],
+    )
+    def test_name_that_needs_angle_brackets(self, src: str, expected: str) -> None:
+        # A plain Markdown link target ends at a space and needs balanced parentheses.
+        assert convert(src) == expected
 
 
 class TestMention:

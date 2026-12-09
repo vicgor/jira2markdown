@@ -92,6 +92,21 @@ class AbstractMarkup(ABC):
     def expr(self) -> ParserElement: ...
 
 
+_DESTINATION_SPECIAL = frozenset(" \t()<>")
+
+
+def link_destination(target: str) -> str:
+    """Return ``target`` as a Markdown link destination.
+
+    A plain destination ends at whitespace and must have balanced parentheses,
+    so file names such as ``report (2).xlsx`` break the link. Such targets are
+    wrapped in ``<...>`` (CommonMark), with ``<`` and ``>`` escaped inside.
+    """
+    if not _DESTINATION_SPECIAL.intersection(target):
+        return target
+    return "<" + target.replace("<", "\\<").replace(">", "\\>") + ">"
+
+
 # Members that shape what an element matches. ``__init__`` counts too: list
 # elements pass their bullet tokens to the base class through it.
 _GRAMMAR_ATTRS = ("__init__", "expr", "get_ignore_expr")

@@ -20,7 +20,7 @@ from pyparsing import (
     alphanums,
 )
 
-from jira2markdown.markup.base import AbstractMarkup
+from jira2markdown.markup.base import AbstractMarkup, link_destination
 
 
 class MailTo(AbstractMarkup):
@@ -58,6 +58,12 @@ class Link(AbstractMarkup):
     def action(self, tokens: ParseResults) -> str:
         alias = self.markup.transform_string(getattr(tokens, "alias", ""))
         url = tokens.url
+
+        # "[ ABC-1 | https://... ]" (Jira Service Desk notifications) is a link too.
+        stripped = url.strip()
+        if any(map(stripped.lower().startswith, ["www.", *self.URL_PREFIXES])):
+            url = stripped
+            alias = alias.strip()
 
         if url.lower().startswith("www."):
             url = f"https://{url}"
@@ -105,7 +111,7 @@ class Attachment(AbstractMarkup):
         return r"\[\^"
 
     def action(self, tokens: ParseResults) -> str:
-        return f"[{tokens.filename}]({tokens.filename})"
+        return f"[{tokens.filename}]({link_destination(tokens.filename)})"
 
     @property
     def expr(self) -> ParserElement:

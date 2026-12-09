@@ -15,7 +15,7 @@ from pyparsing import (
     printables,
 )
 
-from jira2markdown.markup.base import AbstractMarkup
+from jira2markdown.markup.base import AbstractMarkup, link_destination
 
 
 class Image(AbstractMarkup):
@@ -37,7 +37,7 @@ class Image(AbstractMarkup):
         )
         if attrs_str:
             attrs_str = f"{{{attrs_str}}}"
-        return f"![{tokens.url}]({tokens.url}){attrs_str}"
+        return f"![{tokens.url}]({link_destination(tokens.url)}){attrs_str}"
 
     @property
     def expr(self) -> ParserElement:
@@ -48,7 +48,11 @@ class Image(AbstractMarkup):
         )
         return (StringStart() | PrecededBy(Regex(r"\W", flags=re.UNICODE), retreat=1)) + Combine(
             "!"
-            + Word(printables + " ", min=3, exclude_chars="|!").set_results_name("url")
+            # Any characters but "|", "!" and line breaks or tabs: names of
+            # screenshots are often non-ASCII ("Снимок экрана 2026-12-02.png").
+            # No whitespace at either end, so "Ура! и ещё!" and GitLab
+            # references ("zaimix !126 — url; моно !202") stay text.
+            + Regex(r"[^|!\s][^|!\r\n\t]+[^|!\s]").set_results_name("url")
             + Optional("|" + ZeroOrMore(image_attribute.set_results_name("attrs", list_all_matches=True), stop_on="!"))
             + "!",
         ).set_parse_action(self.action)
