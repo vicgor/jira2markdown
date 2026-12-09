@@ -9,6 +9,7 @@ from pyparsing import (
     ParserElement,
     ParseResults,
     PrecededBy,
+    Regex,
     SkipTo,
     StringEnd,
     StringStart,
@@ -108,7 +109,9 @@ class Mention(AbstractMarkup):
             )
             + "~"
             + Optional(CaselessLiteral("accountid:"))
-            + Word(alphanums + ":-").set_results_name("accountid")
+            # Cloud account ids ("557058:f0e1...") and Server logins with dots,
+            # underscores, "@" or non-ASCII letters: no whitespace, "|", "[" or "]".
+            + Regex(r"[^\s|\[\]]+").set_results_name("accountid")
             + "]",
         )
         PRECEDED_BY_SEP = PrecededBy(White() | Char(punctuation, exclude_chars="]"), retreat=1)
