@@ -36,12 +36,12 @@
 
 ## Installation
 
-Install from a git tag of this repository. The examples use `0.8.3`; replace it with the latest tag from [CHANGELOG.md](CHANGELOG.md) or the [tags list](https://github.com/vicgor/jira2markdown/tags). The `cli` extra adds the `jira2markdown` command.
+Install from a git tag of this repository. The examples use `0.9.0`; replace it with the latest tag from [CHANGELOG.md](CHANGELOG.md) or the [tags list](https://github.com/vicgor/jira2markdown/tags). The `cli` extra adds the `jira2markdown` command.
 
 ### Via uv (recommended)
 
 ```bash
-uv add git+https://github.com/vicgor/jira2markdown --tag 0.8.3
+uv add git+https://github.com/vicgor/jira2markdown --tag 0.9.0
 ```
 
 This records the tag in `[tool.uv.sources]`. Add `--extra cli` to get the command as well.
@@ -49,13 +49,13 @@ This records the tag in `[tool.uv.sources]`. Add `--extra cli` to get the comman
 ### Via pip
 
 ```bash
-pip install "jira2markdown @ git+https://github.com/vicgor/jira2markdown@0.8.3"
+pip install "jira2markdown @ git+https://github.com/vicgor/jira2markdown@0.9.0"
 ```
 
 ### As a command-line tool
 
 ```bash
-uv tool install "jira2markdown[cli] @ git+https://github.com/vicgor/jira2markdown@0.8.3"
+uv tool install "jira2markdown[cli] @ git+https://github.com/vicgor/jira2markdown@0.9.0"
 ```
 
 ---
