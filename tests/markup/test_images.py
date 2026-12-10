@@ -31,6 +31,32 @@ class TestImage:
     def test_match_start_conditions(self, src: str, expected: str) -> None:
         assert convert(src) == expected
 
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            (
+                "!Снимок экрана 2026-12-02 122607.png|thumbnail!",
+                "![Снимок экрана 2026-12-02 122607.png](<Снимок экрана 2026-12-02 122607.png>)",
+            ),
+            ("!a b.png!", "![a b.png](<a b.png>)"),
+            ("!схема.png|width=300!", "![схема.png](схема.png){width=300}"),
+        ],
+    )
+    def test_file_name(self, src: str, expected: str) -> None:
+        assert convert(src) == expected
+
+    @pytest.mark.parametrize(
+        "src",
+        [
+            "Ура! и ещё!",
+            "Готово ! Проверьте !",
+            "zaimix !126 — https://x/126; моно !202 — https://x/202",
+            "!ab!",
+        ],
+    )
+    def test_not_an_image(self, src: str) -> None:
+        assert convert(src) == src
+
     def test_url_line_break(self) -> None:
         assert convert("!http://example.\ncom/image.png!") == "!http://example.\ncom/image.png!"
 

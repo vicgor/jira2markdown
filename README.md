@@ -264,6 +264,7 @@ A few details:
 |------|----------|
 | `[#anchor]` | Not converted |
 | `[^attachment.ext]` | `[attachment.ext](attachment.ext)` |
+| `[^report (2).xlsx]` | `[report (2).xlsx](<report (2).xlsx>)` |
 | `[http://www.example.com]` | `<http://www.example.com>` |
 | `[Example\|http://example.com]` | `[Example](http://example.com)` |
 | `http://example.com/-path-` (bare URL) | Unchanged: text effects are not applied inside it |
