@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-10
+
+About 2x faster conversion; text effects in the brace form (`{*}bold{*}`) and `_emphasis_`.
+
 ### Features
 
 - Text effects in Jira's brace form are converted: `{*}bold{*}`, `{-}deleted{-}`, `{+}inserted{+}`, `{_}emphasis{_}`, `{??}cite{??}`, `{^}sup{^}`, `{~}sub{~}`. The Jira editor writes this form when an effect touches other characters; it has no word-boundary checks, so `foo{*}bar{*}baz` gives `foo**bar**baz`. Before, the braces leaked into the output (`{**}bar{**}`). Both tokens must be in the brace form; spaces inside the braces are moved outside the Markdown quotes, and an empty pair (`{+}{+}`) is dropped. New element `jira2markdown.markup.text_effects.BraceEffect`, placed before `Bold`; it takes the Markdown quotes from the effect classes listed in `BraceEffect.EFFECTS`, so a replaced effect class needs a `BraceEffect` subclass too (see README, Customization). A plain effect no longer pairs with a brace token: `{*}x*` stays text, it gave `{**}x**` (#43)
@@ -251,7 +255,8 @@ Grammar cache and plain-text fast path (merge commit [017db31](https://github.co
 
 - Initial commit ([`e151a98`](https://github.com/vicgor/jira2markdown/commit/e151a984212cfa547c98db727dd3cb67c547b6b7))
 
-[unreleased]: https://github.com/vicgor/jira2markdown/compare/0.8.3...HEAD
+[unreleased]: https://github.com/vicgor/jira2markdown/compare/0.9.0...HEAD
+[0.9.0]: https://github.com/vicgor/jira2markdown/compare/0.8.3...0.9.0
 [0.8.3]: https://github.com/vicgor/jira2markdown/compare/0.8.2...0.8.3
 [0.8.2]: https://github.com/vicgor/jira2markdown/compare/0.8.1...0.8.2
 [0.8.1]: https://github.com/vicgor/jira2markdown/compare/0.8.0...0.8.1
