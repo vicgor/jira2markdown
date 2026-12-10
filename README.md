@@ -239,13 +239,16 @@ A few details:
 | Jira | Markdown |
 |------|----------|
 | `*strong*` | `**strong**` |
-| `_emphasis_` | Not converted (same syntax) |
+| `_emphasis_` | `_emphasis_` |
 | `??citation??` | `<q>citation</q>` |
 | `-deleted-` | `~~deleted~~` |
-| `+inserted+` | `inserted` |
+| `+inserted+` | `<u>inserted</u>` |
 | `^superscript^` | `<sup>superscript</sup>` |
 | `~subscript~` | `<sub>subscript</sub>` |
+| `foo{*}bar{*}baz` (brace form, also inside a word) | `foo**bar**baz` |
+| `foo{_}bar{_}baz` | `foo*bar*baz` |
 | `{{monospaced}}` | `` `monospaced` `` |
+| `{{{}monospaced{}}}` (empty `{}` separators) | `` `monospaced` `` |
 | `bq. Some block quoted text` | `> Some block quoted text` |
 | `{quote}Content{quote}` | `> Content` |
 | `{color:red}red text!{color}` | `<font color="red">red text!</font>` |

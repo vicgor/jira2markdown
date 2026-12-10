@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Features
+
+- Text effects in Jira's brace form are converted: `{*}bold{*}`, `{-}deleted{-}`, `{+}inserted{+}`, `{_}emphasis{_}`, `{??}cite{??}`, `{^}sup{^}`, `{~}sub{~}`. The Jira editor writes this form when an effect touches other characters; it has no word-boundary checks, so `foo{*}bar{*}baz` gives `foo**bar**baz`. Before, the braces leaked into the output (`{**}bar{**}`). Both tokens must be in the brace form; spaces inside the braces are moved outside the Markdown quotes, and an empty pair (`{+}{+}`) is dropped. New element `jira2markdown.markup.text_effects.BraceEffect`, placed before `Bold`; it takes the Markdown quotes from the effect classes listed in `BraceEffect.EFFECTS` (#43)
+- New element `Emphasis` for `_emphasis_` (after `Underline`): the plain form stays `_emphasis_`, but markup inside it is now converted (`_*bold*_` gives `_**bold**_`, it gave `_\*bold\*_`); the brace form gives `*emphasis*`, because `_` does not emphasize inside a word in CommonMark
+
+### Bug Fixes
+
+- Monospaced: empty `{}` separators that the Jira editor puts around the text are dropped, so `{{{}code{}}}` gives `` `code` `` instead of `` `{}code{`} ``
+
 ### Performance
 
 - Text effects (`*bold*`, `-strike-`, `+under+`, `??cite??`, `^sup^`, `~sub~`), images and mentions check the character before them with a zero-width regex lookbehind instead of `PrecededBy`, which rebuilt a pyparsing expression on every attempt. Conversion is about 2x faster (1.7-3.2x on the benchmark documents, 2.2x on 20,000-character Jira descriptions); the output is unchanged (#32)
