@@ -134,6 +134,25 @@ elements.insert_after(Link, MyElement)
 convert("Some Jira text here", elements=elements)
 ```
 
+Text effects in the brace form (`{*}bold{*}`) are converted by one element, `BraceEffect`, which takes the Markdown quotes from the effect classes in `BraceEffect.EFFECTS`. Replacing `Bold` does not change it: replace `BraceEffect` too, with a subclass that lists your class.
+
+```python
+from jira2markdown.markup.text_effects import Bold, BraceEffect, Emphasis, Strikethrough
+
+class HtmlBold(Bold):
+    QUOTE_CHAR = "<b>"
+    END_QUOTE_CHAR = "</b>"
+
+class MyBraceEffect(BraceEffect):
+    EFFECTS = (HtmlBold, Strikethrough, Emphasis)  # other brace tokens stay as is
+
+elements = MarkupElements()
+elements.replace(Bold, HtmlBold)
+elements.replace(BraceEffect, MyBraceEffect)
+```
+
+Only the quote attributes are used (`QUOTE_CHAR`, `END_QUOTE_CHAR`, `BRACE_QUOTE_CHAR`, `BRACE_END_QUOTE_CHAR`), not an overridden `action()`.
+
 ### Caching and the plain-text fast path
 
 `convert()` builds the grammar once per combination of element list and `usernames` and keeps it in a small LRU cache, so repeated calls are cheap. Changing a `MarkupElements` list (`replace`, `insert_after`, `remove`) gives a new cache key automatically; if you change an element class in place, call `jira2markdown.parser.clear_cache()`.
@@ -252,6 +271,11 @@ A few details:
 | `bq. Some block quoted text` | `> Some block quoted text` |
 | `{quote}Content{quote}` | `> Content` |
 | `{color:red}red text!{color}` | `<font color="red">red text!</font>` |
+
+The brace form (`{*}`, `{-}`, `{+}`, `{_}`, `{??}`, `{^}`, `{~}`) is converted by `BraceEffect`. Its limitations:
+
+- Inside a word, Markdown ignores `**` / `*` / `~~` next to punctuation: `{*}Статус:{*}открыт` gives `**Статус:**открыт`, which most renderers show without bold.
+- Effects of different kinds must not overlap: in `{*}a {-}b{*} c{-}` the `{-}` pair is left as is.
 
 ### Text Breaks
 

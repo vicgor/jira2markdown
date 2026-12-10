@@ -428,6 +428,10 @@ class TestMonospaced:
             ("{{a {} b}}", "`a {} b`"),
             ("{{a}}}", "`a`}"),
             ("{{}}", "{{}}"),
+            # Only a pair of separators is dropped: a literal "{}" in code stays.
+            ("{{{}.format(x)}}", "`{}.format(x)`"),
+            ("{{x = {}}}", "`x = {`}"),
+            ("{{map[string]interface{}}}", "`map[string]interface{`}"),
         ],
     )
     def test_empty_brace_separators(self, src: str, expected: str) -> None:
@@ -461,12 +465,19 @@ class TestBraceTokens:
     def test_inside_word(self, src: str, expected: str) -> None:
         assert convert(src) == expected
 
+    def test_inside_word_next_to_punctuation(self) -> None:
+        # Known limitation (README): CommonMark does not close "**" that follows
+        # punctuation and precedes a letter, so this renders without bold.
+        assert convert("{*}Статус:{*}открыт") == "**Статус:**открыт"
+
     @pytest.mark.parametrize(
         "src,expected",
         [
             ("{*}x*", r"{\*}x\*"),
             ("*x{*}", r"\*x{\*}"),
             ("a {*}b\nc{*}", "a {\\*}b\nc{\\*}"),
+            # Overlapping effects of different kinds: the second pair stays.
+            ("{*}a {-}b{*} c{-}", "**a {-}b** c{-}"),
         ],
     )
     def test_not_an_effect(self, src: str, expected: str) -> None:
@@ -534,7 +545,23 @@ class TestEmphasis:
             ("_*bold* inside_", "_**bold** inside_"),
             ("snake_case_name", "snake_case_name"),
             ("_ not em_", "_ not em_"),
+            ("__init__.py", "__init__.py"),
+            ("see __init__.py now", "see __init__.py now"),
+            ("_private_var", "_private_var"),
+            ("_a__b_", "_a__b_"),
+            ("x _y_z", "x _y_z"),
         ],
     )
     def test_plain_form(self, src: str, expected: str) -> None:
+        assert convert(src) == expected
+
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            ("_a -b- c_", "_a ~~b~~ c_"),
+            ("-a _b_ c-", "~~a _b_ c~~"),
+            ("_a-b_", "_a-b_"),
+        ],
+    )
+    def test_with_strikethrough(self, src: str, expected: str) -> None:
         assert convert(src) == expected

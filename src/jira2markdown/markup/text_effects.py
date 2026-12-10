@@ -301,13 +301,17 @@ class Monospaced(AbstractMarkup):
         return r"\{\{"
 
     def action(self, tokens: ParseResults) -> str:
-        return f"`{tokens.text}`"
+        return f"`{tokens.separated or tokens.text}`"
 
     @property
     def expr(self) -> ParserElement:
-        # The Jira editor separates "{{" and "}}" from the text with an empty
-        # "{}" token: {{{}code{}}} is `code`. The text runs to the first "}}".
-        return Regex(r"\{\{(?:\{\})?(?P<text>[^\n]+?)(?:\{\})?\}\}").set_parse_action(self.action)
+        # The Jira editor separates "{{" and "}}" from the text with empty "{}"
+        # tokens: {{{}code{}}} is `code`. They are dropped only as a pair, so a
+        # literal "{}" in code stays ({{{}.format(x)}}, {{x = {}}}). Otherwise
+        # the text runs to the first "}}", as with QuotedString before.
+        return Regex(
+            r"\{\{(?:\{\}(?P<separated>[^\n]+?)\{\}|(?P<text>[^\n]+?))\}\}",
+        ).set_parse_action(self.action)
 
 
 class EscSpecialChars(AbstractMarkup):

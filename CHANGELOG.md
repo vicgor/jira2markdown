@@ -6,12 +6,17 @@ All notable changes to this project will be documented in this file.
 
 ### Features
 
-- Text effects in Jira's brace form are converted: `{*}bold{*}`, `{-}deleted{-}`, `{+}inserted{+}`, `{_}emphasis{_}`, `{??}cite{??}`, `{^}sup{^}`, `{~}sub{~}`. The Jira editor writes this form when an effect touches other characters; it has no word-boundary checks, so `foo{*}bar{*}baz` gives `foo**bar**baz`. Before, the braces leaked into the output (`{**}bar{**}`). Both tokens must be in the brace form; spaces inside the braces are moved outside the Markdown quotes, and an empty pair (`{+}{+}`) is dropped. New element `jira2markdown.markup.text_effects.BraceEffect`, placed before `Bold`; it takes the Markdown quotes from the effect classes listed in `BraceEffect.EFFECTS` (#43)
-- New element `Emphasis` for `_emphasis_` (after `Underline`): the plain form stays `_emphasis_`, but markup inside it is now converted (`_*bold*_` gives `_**bold**_`, it gave `_\*bold\*_`); the brace form gives `*emphasis*`, because `_` does not emphasize inside a word in CommonMark
+- Text effects in Jira's brace form are converted: `{*}bold{*}`, `{-}deleted{-}`, `{+}inserted{+}`, `{_}emphasis{_}`, `{??}cite{??}`, `{^}sup{^}`, `{~}sub{~}`. The Jira editor writes this form when an effect touches other characters; it has no word-boundary checks, so `foo{*}bar{*}baz` gives `foo**bar**baz`. Before, the braces leaked into the output (`{**}bar{**}`). Both tokens must be in the brace form; spaces inside the braces are moved outside the Markdown quotes, and an empty pair (`{+}{+}`) is dropped. New element `jira2markdown.markup.text_effects.BraceEffect`, placed before `Bold`; it takes the Markdown quotes from the effect classes listed in `BraceEffect.EFFECTS`, so a replaced effect class needs a `BraceEffect` subclass too (see README, Customization). A plain effect no longer pairs with a brace token: `{*}x*` stays text, it gave `{**}x**` (#43)
+- New element `Emphasis` for `_emphasis_` (after `Underline`): the plain form stays `_emphasis_`, but markup inside it is now converted (`_*bold*_` gives `_**bold**_`, it gave `_\*bold\*_`); the brace form gives `*emphasis*`, because `_` does not emphasize inside a word in CommonMark. If you added your own element for `_..._`, remove the default one with `elements.remove(Emphasis)`
 
 ### Bug Fixes
 
-- Monospaced: empty `{}` separators that the Jira editor puts around the text are dropped, so `{{{}code{}}}` gives `` `code` `` instead of `` `{}code{`} ``
+- Monospaced: a pair of empty `{}` separators that the Jira editor puts around the text is dropped, so `{{{}code{}}}` gives `` `code` `` instead of `` `{}code{`} ``. A single literal `{}` in code is kept (`{{{}.format(x)}}`)
+
+### CI/CD
+
+- CI runs for every pull request, also one based on another PR's branch; mypy also checks `benchmarks/`
+- `.gitattributes` and ruff `line-ending = "lf"` keep LF line endings on Windows checkouts
 
 ### Performance
 
