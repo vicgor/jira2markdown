@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-10
+
+Attachment and image names with spaces or non-ASCII letters, links with spaces around the URL.
+
 ### Bug Fixes
 
 - Attachments and images: a file name with spaces, parentheses, `<` or `>` is wrapped in `<...>` in the link target (with `\`, `<` and `>` escaped inside), so `[^report (2).xlsx]` gives `[report (2).xlsx](<report (2).xlsx>)` instead of a broken link. Other names are unchanged
@@ -225,7 +229,8 @@ Grammar cache and plain-text fast path (merge commit [017db31](https://github.co
 
 - Initial commit ([`e151a98`](https://github.com/vicgor/jira2markdown/commit/e151a984212cfa547c98db727dd3cb67c547b6b7))
 
-[unreleased]: https://github.com/vicgor/jira2markdown/compare/0.8.2...HEAD
+[unreleased]: https://github.com/vicgor/jira2markdown/compare/0.8.3...HEAD
+[0.8.3]: https://github.com/vicgor/jira2markdown/compare/0.8.2...0.8.3
 [0.8.2]: https://github.com/vicgor/jira2markdown/compare/0.8.1...0.8.2
 [0.8.1]: https://github.com/vicgor/jira2markdown/compare/0.8.0...0.8.1
 [0.8.0]: https://github.com/vicgor/jira2markdown/compare/0.7.0...0.8.0
