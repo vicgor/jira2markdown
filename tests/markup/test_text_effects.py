@@ -1,5 +1,7 @@
 import pytest
 
+from jira2markdown import MarkupElements
+from jira2markdown.markup.text_effects import Bold, BraceEffect
 from jira2markdown.parser import convert
 
 
@@ -415,3 +417,151 @@ class TestBlockQuote:
 class TestMonospaced:
     def test_basic_conversion(self) -> None:
         assert convert("{{some text inside}}") == "`some text inside`"
+
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            # The Jira editor separates "{{" and "}}" from the text with "{}".
+            ("{{{}code{}}}", "`code`"),
+            ("in {{{}GET /user/:id{}}}, then", "in `GET /user/:id`, then"),
+            ("{{{}a{}}} and {{b}}", "`a` and `b`"),
+            ("{{a {} b}}", "`a {} b`"),
+            ("{{a}}}", "`a`}"),
+            ("{{}}", "{{}}"),
+            # Only a pair of separators is dropped: a literal "{}" in code stays.
+            ("{{{}.format(x)}}", "`{}.format(x)`"),
+            ("{{x = {}}}", "`x = {`}"),
+            ("{{map[string]interface{}}}", "`map[string]interface{`}"),
+        ],
+    )
+    def test_empty_brace_separators(self, src: str, expected: str) -> None:
+        assert convert(src) == expected
+
+
+class TestBraceTokens:
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            ("inside {*}some long{*} text", "inside **some long** text"),
+            ("{-}del{-} {+}ins{+}", "~~del~~ <u>ins</u>"),
+            ("{??}cite{??} {^}sup{^} {~}sub{~}", "<q>cite</q> <sup>sup</sup> <sub>sub</sub>"),
+            ("{_}em{_}", "*em*"),
+            ("{*}Источник{*}: текст", "**Источник**: текст"),
+        ],
+    )
+    def test_basic_conversion(self, src: str, expected: str) -> None:
+        assert convert(src) == expected
+
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            ("foo{*}bar{*}baz", "foo**bar**baz"),
+            ("Шаг{*}1{*}: готово", "Шаг**1**: готово"),
+            ("a{-}b{-}c", "a~~b~~c"),
+            # "_" does not emphasize inside a word in CommonMark.
+            ("foo{_}bar{_}baz", "foo*bar*baz"),
+        ],
+    )
+    def test_inside_word(self, src: str, expected: str) -> None:
+        assert convert(src) == expected
+
+    def test_inside_word_next_to_punctuation(self) -> None:
+        # Known limitation (README): CommonMark does not close "**" that follows
+        # punctuation and precedes a letter, so this renders without bold.
+        assert convert("{*}Статус:{*}открыт") == "**Статус:**открыт"
+
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            ("{*}x*", r"{\*}x\*"),
+            ("*x{*}", r"\*x{\*}"),
+            ("a {*}b\nc{*}", "a {\\*}b\nc{\\*}"),
+            # Overlapping effects of different kinds: the second pair stays.
+            ("{*}a {-}b{*} c{-}", "**a {-}b** c{-}"),
+        ],
+    )
+    def test_not_an_effect(self, src: str, expected: str) -> None:
+        # Mixed forms and line breaks: not an effect, "*" is escaped as usual.
+        assert convert(src) == expected
+
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            ("{*}{*}", ""),
+            ("text.{+}{+}\n", "text.\n"),
+            ("x {*} y {*} z", "x  **y**  z"),
+        ],
+    )
+    def test_empty_and_padded(self, src: str, expected: str) -> None:
+        # Markdown quotes must touch the text; an empty effect is dropped.
+        assert convert(src) == expected
+
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            ("{*}{_}both{_}{*}", "***both***"),
+            ("{color:red}{*}r{*}{color}", '<font color="red">**r**</font>'),
+            ("|{*}a{*}|b|", "|**a**|b|\n|---|---|\n"),
+            ("* item {*}b{*}", "- item **b**"),
+            ("{*}see [~ivan.petrov]{*}", "**see @ivan.petrov**"),
+        ],
+    )
+    def test_nested_and_in_blocks(self, src: str, expected: str) -> None:
+        assert convert(src) == expected
+
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            ("{code}a {*}b{*}{code}", "```\na {*}b{*}\n```"),
+            ("{noformat}{*}b{*}{noformat}", "```\n{*}b{*}\n```"),
+        ],
+    )
+    def test_code_is_untouched(self, src: str, expected: str) -> None:
+        assert convert(src) == expected
+
+    def test_custom_effects(self) -> None:
+        class HtmlBold(Bold):
+            QUOTE_CHAR = "<b>"
+            END_QUOTE_CHAR = "</b>"
+
+        class OnlyBold(BraceEffect):
+            EFFECTS = (HtmlBold,)
+
+        elements = MarkupElements()
+        elements.replace(BraceEffect, OnlyBold)
+        assert convert("a{*}b{*}c {-}d{-}", elements=elements) == "a<b>b</b>c {-}d{-}"
+
+    def test_without_brace_effect(self) -> None:
+        elements = MarkupElements()
+        elements.remove(BraceEffect)
+        assert convert("a{*}b{*}c", elements=elements) == r"a{\*}b{\*}c"
+
+
+class TestEmphasis:
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            ("_em_ text", "_em_ text"),
+            ("_*bold* inside_", "_**bold** inside_"),
+            ("snake_case_name", "snake_case_name"),
+            ("_ not em_", "_ not em_"),
+            ("__init__.py", "__init__.py"),
+            ("see __init__.py now", "see __init__.py now"),
+            ("_private_var", "_private_var"),
+            ("_a__b_", "_a__b_"),
+            ("x _y_z", "x _y_z"),
+        ],
+    )
+    def test_plain_form(self, src: str, expected: str) -> None:
+        assert convert(src) == expected
+
+    @pytest.mark.parametrize(
+        "src,expected",
+        [
+            ("_a -b- c_", "_a ~~b~~ c_"),
+            ("-a _b_ c-", "~~a _b_ c~~"),
+            ("_a-b_", "_a-b_"),
+        ],
+    )
+    def test_with_strikethrough(self, src: str, expected: str) -> None:
+        assert convert(src) == expected

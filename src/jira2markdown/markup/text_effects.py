@@ -34,10 +34,22 @@ class QuotedElement(AbstractMarkup):
     QUOTE_CHAR = ""
     END_QUOTE_CHAR = ""
 
+    #: Quotes for the brace form ``{T}text{T}`` (see :class:`BraceEffect`);
+    #: ``QUOTE_CHAR`` / ``END_QUOTE_CHAR`` if empty. The brace form may sit
+    #: inside a word, where ``_`` does not emphasize in CommonMark.
+    BRACE_QUOTE_CHAR = ""
+    BRACE_END_QUOTE_CHAR = ""
+
     def action(self, tokens: ParseResults) -> str:
         return (
             self.QUOTE_CHAR + self.inline_markup.transform_string(tokens[0]) + (self.END_QUOTE_CHAR or self.QUOTE_CHAR)
         )
+
+    @classmethod
+    def brace_quotes(cls) -> tuple[str, str]:
+        start = cls.BRACE_QUOTE_CHAR or cls.QUOTE_CHAR
+        end = cls.BRACE_END_QUOTE_CHAR or cls.BRACE_QUOTE_CHAR or cls.END_QUOTE_CHAR or cls.QUOTE_CHAR
+        return start, end
 
     @classmethod
     def trigger(cls) -> str:
@@ -61,8 +73,11 @@ class QuotedElement(AbstractMarkup):
         IGNORE = White() + TOKEN | self.get_ignore_expr()
         ELEMENT = Combine(
             TOKEN
-            + (~White() & ~Char(self.TOKEN))
-            + SkipTo(TOKEN, ignore=IGNORE, fail_on="\n")
+            # "}" right after or "{" right before a token belongs to the brace
+            # form; a mixed pair such as "{*}x*" is not an effect.
+            # One NotAny instead of "~White() & ~Char(...)": Each is slow.
+            + ~(White() | Char(self.TOKEN + "}"))
+            + SkipTo(TOKEN, ignore=IGNORE, fail_on="\n").add_condition(lambda t: not t[0].endswith("{"))
             + TOKEN
             + not_followed_by_word(),
         )
@@ -103,6 +118,13 @@ class Underline(QuotedElement):
     END_QUOTE_CHAR = "</u>"
 
 
+class Emphasis(QuotedElement):
+    TOKEN = "_"
+    QUOTE_CHAR = "_"
+    # "_" does not emphasize inside a word in CommonMark, "*" does.
+    BRACE_QUOTE_CHAR = "*"
+
+
 class InlineQuote(QuotedElement):
     TOKEN = "??"
     QUOTE_CHAR = "<q>"
@@ -137,6 +159,59 @@ class Subscript(QuotedElement):
 
     def get_ignore_expr(self) -> ParserElement:
         return Color(**self.init_kwargs).expr | Mention(**self.init_kwargs).expr
+
+
+class BraceEffect(AbstractMarkup):
+    """Text effects in Jira's brace form: ``{*}bold{*}``, ``{-}deleted{-}`` etc.
+
+    The Jira editor writes this form when an effect touches other characters
+    (``foo{*}bar{*}baz``), so it has no word-boundary checks. Both tokens must
+    be in the brace form, the text stays on one line and runs to the nearest
+    closing token. The Markdown quotes come from the effect classes in
+    :attr:`EFFECTS`.
+
+    One element with one regex for all tokens, not an alternative in each
+    effect: it is tried at every position, and seven nested alternatives made
+    the whole conversion ~40 % slower.
+    """
+
+    EFFECTS: tuple[type[QuotedElement], ...] = (
+        Bold,
+        Strikethrough,
+        Underline,
+        Emphasis,
+        InlineQuote,
+        Superscript,
+        Subscript,
+    )
+
+    @classmethod
+    def _tokens_pattern(cls) -> str:
+        # Longest first, so "??" is not read as something shorter.
+        tokens = sorted((e.TOKEN for e in cls.EFFECTS), key=len, reverse=True)
+        return "|".join(re.escape(t) for t in tokens)
+
+    @classmethod
+    def trigger(cls) -> str:
+        return rf"\{{(?:{cls._tokens_pattern()})\}}"
+
+    def action(self, tokens: ParseResults) -> str:
+        text: str = tokens.text
+        inner = text.strip()
+        if not inner:
+            # "{+}{+}": an empty effect the Jira editor leaves behind.
+            return text
+        effect = next(e for e in self.EFFECTS if e.TOKEN == tokens.token)
+        start, end = effect.brace_quotes()
+        # Markdown quotes must touch the text: "{*} a {*}" -> " **a** ".
+        lead = text[: len(text) - len(text.lstrip())]
+        trail = text[len(text.rstrip()) :]
+        return lead + start + self.inline_markup.transform_string(inner) + end + trail
+
+    @property
+    def expr(self) -> ParserElement:
+        pattern = rf"\{{(?P<token>{self._tokens_pattern()})\}}(?P<text>[^\n]*?)\{{(?P=token)\}}"
+        return Regex(pattern).set_parse_action(self.action)
 
 
 class Color(AbstractMarkup):
@@ -226,11 +301,17 @@ class Monospaced(AbstractMarkup):
         return r"\{\{"
 
     def action(self, tokens: ParseResults) -> str:
-        return f"`{tokens[0]}`"
+        return f"`{tokens.separated or tokens.text}`"
 
     @property
     def expr(self) -> ParserElement:
-        return QuotedString("{{", end_quote_char="}}").set_parse_action(self.action)
+        # The Jira editor separates "{{" and "}}" from the text with empty "{}"
+        # tokens: {{{}code{}}} is `code`. They are dropped only as a pair, so a
+        # literal "{}" in code stays ({{{}.format(x)}}, {{x = {}}}). Otherwise
+        # the text runs to the first "}}", as with QuotedString before.
+        return Regex(
+            r"\{\{(?:\{\}(?P<separated>[^\n]+?)\{\}|(?P<text>[^\n]+?))\}\}",
+        ).set_parse_action(self.action)
 
 
 class EscSpecialChars(AbstractMarkup):
