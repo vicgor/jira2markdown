@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # Every PR, also one stacked on another PR's branch.
   pull_request:
-    branches: [main]
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -38,12 +38,12 @@ jobs:
         run: uv run ruff format --check .
 
       - name: Type check (mypy)
-        run: uv run mypy src/ tests/
+        run: uv run mypy src/ tests/ benchmarks/
 
       # Platform-specific stubs (e.g. no signal.SIGPIPE on Windows) are only
       # checked for the platform mypy runs on; check Windows explicitly.
       - name: Type check for Windows (mypy)
-        run: uv run mypy --platform win32 src/ tests/
+        run: uv run mypy --platform win32 src/ tests/ benchmarks/
 
   test:
     name: test (${{ matrix.os }}, ${{ matrix.python-version }})

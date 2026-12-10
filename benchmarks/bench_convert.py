@@ -41,7 +41,8 @@ def bench(text: str, repeat: int) -> float:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    # Not __doc__: it is None under "python -OO".
+    parser = argparse.ArgumentParser(description="Time convert() on synthetic Jira documents.")
     parser.add_argument("--lines", type=int, default=100, help="lines per document (default: 100)")
     parser.add_argument("--repeat", type=int, default=3, help="runs per document, the median is shown (default: 3)")
     args = parser.parse_args()
