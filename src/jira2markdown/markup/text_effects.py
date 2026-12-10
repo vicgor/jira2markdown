@@ -4,7 +4,6 @@ from pyparsing import (
     CaselessLiteral,
     Char,
     Combine,
-    FollowedBy,
     LineEnd,
     LineStart,
     Literal,
@@ -12,12 +11,10 @@ from pyparsing import (
     Optional,
     ParserElement,
     ParseResults,
-    PrecededBy,
     QuotedString,
     Regex,
     SkipTo,
     StringEnd,
-    StringStart,
     Suppress,
     White,
     Word,
@@ -27,7 +24,7 @@ from pyparsing import (
     replace_with,
 )
 
-from jira2markdown.markup.base import AbstractMarkup
+from jira2markdown.markup.base import AbstractMarkup, not_followed_by_word, not_preceded_by_word
 from jira2markdown.markup.images import Image
 from jira2markdown.markup.links import Attachment, Link, Mention
 
@@ -60,7 +57,6 @@ class QuotedElement(AbstractMarkup):
 
     @property
     def expr(self) -> ParserElement:
-        NON_ALPHANUMS = Regex(r"\W", flags=re.UNICODE)
         TOKEN = Suppress(self.TOKEN)
         IGNORE = White() + TOKEN | self.get_ignore_expr()
         ELEMENT = Combine(
@@ -68,10 +64,10 @@ class QuotedElement(AbstractMarkup):
             + (~White() & ~Char(self.TOKEN))
             + SkipTo(TOKEN, ignore=IGNORE, fail_on="\n")
             + TOKEN
-            + FollowedBy(NON_ALPHANUMS | StringEnd()),
+            + not_followed_by_word(),
         )
 
-        return (StringStart() | PrecededBy(NON_ALPHANUMS, retreat=1)) + Combine(
+        return not_preceded_by_word() + Combine(
             ELEMENT.set_parse_action(self.action) + Optional(~ELEMENT, default=" "),
         )
 

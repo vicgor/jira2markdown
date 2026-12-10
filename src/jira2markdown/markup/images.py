@@ -1,21 +1,17 @@
-import re
-
 from pyparsing import (
     Combine,
     Literal,
     Optional,
     ParserElement,
     ParseResults,
-    PrecededBy,
     Regex,
-    StringStart,
     Word,
     ZeroOrMore,
     alphanums,
     printables,
 )
 
-from jira2markdown.markup.base import AbstractMarkup, link_destination
+from jira2markdown.markup.base import AbstractMarkup, link_destination, not_preceded_by_word
 
 
 class Image(AbstractMarkup):
@@ -46,7 +42,7 @@ class Image(AbstractMarkup):
             + Optional(Literal("=").suppress() + Word(printables + " ", exclude_chars=",!"))
             + Optional(",").suppress()
         )
-        return (StringStart() | PrecededBy(Regex(r"\W", flags=re.UNICODE), retreat=1)) + Combine(
+        return not_preceded_by_word() + Combine(
             "!"
             # Any characters but "|", "!" and line breaks or tabs: names of
             # screenshots are often non-ASCII ("Снимок экрана 2026-12-02.png").

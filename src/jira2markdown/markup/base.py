@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import re
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Protocol, TypedDict
 
+from pyparsing import ParserElement, Regex, Suppress
+
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from pyparsing import Forward, ParserElement
+    from pyparsing import Forward
 
 
 class MarkupContext(TypedDict):
@@ -90,6 +93,29 @@ class AbstractMarkup(ABC):
     @property
     @abstractmethod
     def expr(self) -> ParserElement: ...
+
+
+def not_preceded_by_word() -> ParserElement:
+    """At the start of the text or after a non-word character (zero-width).
+
+    Same as ``StringStart() | PrecededBy(Regex(r"\\W"), retreat=1)``, but as a
+    regex lookbehind: ``PrecededBy`` of an expression that is not fixed-length
+    rebuilds an expression on every attempt, which took ~45 % of the parse
+    time (#32). ``Regex.parseImpl`` matches at ``loc`` in the whole string, so
+    the lookbehind sees the text before it.
+    """
+    return Suppress(Regex(r"(?<!\w)"))
+
+
+def not_followed_by_word() -> ParserElement:
+    """At the end of the text or before a non-word character (zero-width)."""
+    return Suppress(Regex(r"(?!\w)"))
+
+
+def preceded_by_one_of(chars: str) -> ParserElement:
+    """At the start of the text or after one of ``chars`` (zero-width)."""
+    char_class = "".join(re.escape(c) for c in chars)
+    return Suppress(Regex(rf"(?<![^{char_class}])"))
 
 
 _DESTINATION_SPECIAL = frozenset(" \t()<>")
