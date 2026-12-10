@@ -58,6 +58,9 @@ packages = ["src/jira2markdown"]
 target-version = "py312"
 line-length = 120
 
+[tool.ruff.format]
+line-ending = "lf"
+
 [tool.ruff.lint]
 select = [
     "ANN",

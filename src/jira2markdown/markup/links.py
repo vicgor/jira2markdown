@@ -9,18 +9,16 @@ from pyparsing import (
     Optional,
     ParserElement,
     ParseResults,
-    PrecededBy,
     Regex,
     SkipTo,
     StringEnd,
-    StringStart,
     Suppress,
     White,
     Word,
     alphanums,
 )
 
-from jira2markdown.markup.base import AbstractMarkup, link_destination
+from jira2markdown.markup.base import AbstractMarkup, link_destination, preceded_by_one_of
 
 
 class MailTo(AbstractMarkup):
@@ -142,9 +140,11 @@ class Mention(AbstractMarkup):
             + Regex(r"[^\s|\[\]]+").set_results_name("accountid")
             + "]",
         )
-        PRECEDED_BY_SEP = PrecededBy(White() | Char(punctuation, exclude_chars="]"), retreat=1)
+        # At the start, or after whitespace or punctuation other than "]";
+        # otherwise a space is inserted before the mention.
+        PRECEDED_BY_SEP = preceded_by_one_of(" \t\r\n" + punctuation.replace("]", ""))
         return (
-            (StringStart() | Optional(PRECEDED_BY_SEP, default=" "))
+            Optional(PRECEDED_BY_SEP, default=" ")
             + MENTION.set_parse_action(self.action)
             + (
                 StringEnd()

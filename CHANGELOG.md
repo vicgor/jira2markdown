@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Performance
+
+- Text effects (`*bold*`, `-strike-`, `+under+`, `??cite??`, `^sup^`, `~sub~`), images and mentions check the character before them with a zero-width regex lookbehind instead of `PrecededBy`, which rebuilt a pyparsing expression on every attempt. Conversion is about 2x faster (1.7-3.2x on the benchmark documents, 2.2x on 20,000-character Jira descriptions); the output is unchanged (#32)
+
+### Chores
+
+- `benchmarks/bench_convert.py`: times `convert()` on synthetic documents; run it before a release or a performance change
+
 ## [0.8.3] - 2026-12-10
 
 Attachment and image names with spaces or non-ASCII letters, links with spaces around the URL.
