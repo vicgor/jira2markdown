@@ -56,6 +56,24 @@ def collect_states() -> Iterator[list[ResettableState]]:
         _collected_states.reset(token)
 
 
+_call_usernames: ContextVar[dict[str, str] | None] = ContextVar("_call_usernames", default=None)
+
+
+@contextmanager
+def usernames_scope(usernames: dict[str, str] | None) -> Iterator[None]:
+    """Make ``usernames`` the ones of the ``convert()`` call running the block (#35).
+
+    ``None`` runs the block outside of any call: a grammar is built that way,
+    so an element cannot bake the usernames of the current call into the
+    cache. A nested ``convert()`` sets its own; the outer ones come back after.
+    """
+    token = _call_usernames.set(usernames)
+    try:
+        yield
+    finally:
+        _call_usernames.reset(token)
+
+
 class AbstractMarkup(ABC):
     is_inline_element: bool = True
 
@@ -67,12 +85,30 @@ class AbstractMarkup(ABC):
     ) -> None:
         self.inline_markup = inline_markup
         self.markup = markup
-        self.usernames: dict[str, str] = usernames or {}
+        self._usernames: dict[str, str] = usernames or {}
         self.init_kwargs: MarkupContext = {
             "inline_markup": inline_markup,
             "markup": markup,
-            "usernames": self.usernames,
+            "usernames": self._usernames,
         }
+
+    @property
+    def usernames(self) -> dict[str, str]:
+        """Display names for mentions (account id → name).
+
+        Inside a ``convert()`` call given ``usernames`` these are the ones of
+        that call, so a cached grammar serves any mapping (#35). Otherwise (no
+        ``usernames`` for the call, or an element used on its own) they are the
+        ones given to the constructor. Read them in ``action``, not in ``expr``:
+        the grammar is built once for all calls.
+        """
+        usernames = _call_usernames.get()
+        return self._usernames if usernames is None else usernames
+
+    @usernames.setter
+    def usernames(self, value: dict[str, str]) -> None:
+        self._usernames = value
+        self.init_kwargs["usernames"] = value
 
     @classmethod
     def trigger(cls) -> str | None:

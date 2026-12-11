@@ -2,46 +2,37 @@ from __future__ import annotations
 
 import threading
 from collections import OrderedDict
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from pyparsing import Forward, ParserElement
 
 from jira2markdown.elements import MarkupElements
-from jira2markdown.markup.base import collect_states
+from jira2markdown.markup.base import collect_states, usernames_scope
 
 if TYPE_CHECKING:
-    import re
-
     from jira2markdown.markup.base import AbstractMarkup, ResettableState
 
 ParserElement.set_default_whitespace_chars("")
 
-#: How many distinct (elements, usernames) grammars are kept.
+#: How many distinct element lists keep their grammars.
 GRAMMAR_CACHE_SIZE = 32
+#: How many idle grammars each element list keeps for concurrent calls.
+GRAMMAR_POOL_SIZE = 4
 
-_CacheKey = tuple[type, tuple["type[AbstractMarkup]", ...], tuple[tuple[str, str], ...]]
+_CacheKey = tuple[type, tuple["type[AbstractMarkup]", ...]]
 
 
 @dataclass
 class _Grammar:
     markup: Forward
-    trigger: re.Pattern[str] | None
+    # Parse state (list indentation, track_state()) lives in the grammar.
     states: list[ResettableState]
-    # Parse state (list indentation, track_state()) lives in the grammar: one
-    # parse at a time across threads. Re-entrant so that an element action can
-    # call convert() with the same elements; that nested call sees depth > 0
-    # and parses with a fresh grammar instead of resetting the outer state.
-    lock: threading.RLock = field(default_factory=threading.RLock)
-    depth: int = 0
 
 
-_cache: OrderedDict[_CacheKey, _Grammar] = OrderedDict()
-_cache_lock = threading.Lock()
-
-
-def _build_grammar(elements: MarkupElements, usernames: dict[str, str]) -> _Grammar:
-    with collect_states() as states:
+def _build_grammar(elements: MarkupElements, usernames: dict[str, str] | None = None) -> _Grammar:
+    usernames = usernames or {}
+    with usernames_scope(None), collect_states() as states:
         inline_markup = Forward()
         markup = Forward()
 
@@ -53,28 +44,52 @@ def _build_grammar(elements: MarkupElements, usernames: dict[str, str]) -> _Gram
         )
         markup <<= elements.expr(inline_markup, markup, usernames, elements)
 
-    return _Grammar(markup=markup, trigger=elements.trigger_pattern(), states=states)
+    return _Grammar(markup=markup, states=states)
 
 
-def _get_grammar(elements: MarkupElements, usernames: dict[str, str]) -> _Grammar:
-    key: _CacheKey = (type(elements), tuple(elements), tuple(sorted(usernames.items())))
+class _GrammarPool:
+    """Grammars for one element list, each used by one ``convert()`` at a time.
+
+    A grammar keeps parse state, and pyparsing itself is not thread-safe (a
+    parse action's arity is detected on its first call). So a call takes a
+    grammar for itself instead of sharing one under a lock (#36): concurrent
+    and nested calls each get their own, building a new one (~60 ms) when
+    none is idle.
+    """
+
+    def __init__(self, elements: MarkupElements) -> None:
+        # A copy: the caller's list may change later, giving a new cache key.
+        self.elements = elements.copy()
+        self.trigger = elements.trigger_pattern()
+        self._idle: list[_Grammar] = []
+        self._lock = threading.Lock()
+
+    def acquire(self) -> _Grammar:
+        with self._lock:
+            if self._idle:
+                return self._idle.pop()
+        return _build_grammar(self.elements)
+
+    def release(self, grammar: _Grammar) -> None:
+        with self._lock:
+            if len(self._idle) < GRAMMAR_POOL_SIZE:
+                self._idle.append(grammar)
+
+
+_cache: OrderedDict[_CacheKey, _GrammarPool] = OrderedDict()
+_cache_lock = threading.Lock()
+
+
+def _get_pool(elements: MarkupElements) -> _GrammarPool:
+    key: _CacheKey = (type(elements), tuple(elements))
     with _cache_lock:
-        grammar = _cache.get(key)
-        if grammar is not None:
-            _cache.move_to_end(key)
-            return grammar
-
-    # Build outside the lock (~60 ms) so hits for other keys are not blocked.
-    # Copy: the grammar must not follow later changes to the caller's dict.
-    built = _build_grammar(elements, dict(usernames))
-
-    with _cache_lock:
-        # Another thread may have built the same key meanwhile: keep the first.
-        grammar = _cache.setdefault(key, built)
+        pool = _cache.get(key)
+        if pool is None:
+            pool = _cache[key] = _GrammarPool(elements)
         _cache.move_to_end(key)
         while len(_cache) > GRAMMAR_CACHE_SIZE:
             _cache.popitem(last=False)
-        return grammar
+        return pool
 
 
 def _is_cacheable(elements: MarkupElements) -> bool:
@@ -90,27 +105,28 @@ def clear_cache() -> None:
 
 
 def convert(text: str, usernames: dict[str, str] | None = None, elements: MarkupElements | None = None) -> str:
-    usernames = usernames or {}
     elements = elements or MarkupElements()
+    # Without usernames for this call, elements keep the ones they were built
+    # with: a MarkupElements subclass or an element may pass its own.
+    call_usernames = usernames or None
 
     if not _is_cacheable(elements):
         # Same as 0.7.0: a fresh grammar (and fresh element state) per call.
-        return _build_grammar(elements, dict(usernames)).markup.transform_string(text)
+        grammar = _build_grammar(elements, usernames)
+        with usernames_scope(call_usernames):
+            return grammar.markup.transform_string(text)
 
-    grammar = _get_grammar(elements, usernames)
+    pool = _get_pool(elements)
 
     # No element can match anywhere: the parser would return the text as is.
-    if grammar.trigger is not None and grammar.trigger.search(text) is None:
+    if pool.trigger is not None and pool.trigger.search(text) is None:
         return text
 
-    with grammar.lock:
-        if grammar.depth:
-            # Nested convert() from an element action of this very grammar.
-            return _build_grammar(elements, dict(usernames)).markup.transform_string(text)
-        grammar.depth += 1
-        try:
-            for state in grammar.states:
-                state.reset()
+    grammar = pool.acquire()
+    try:
+        for state in grammar.states:
+            state.reset()
+        with usernames_scope(call_usernames):
             return grammar.markup.transform_string(text)
-        finally:
-            grammar.depth -= 1
+    finally:
+        pool.release(grammar)

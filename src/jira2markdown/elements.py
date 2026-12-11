@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import copy
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 from pyparsing import Forward, MatchFirst, ParseExpression
 
@@ -73,6 +74,12 @@ class MarkupElements:
 
     def __init__(self, elements: list[type[AbstractMarkup]] | None = None) -> None:
         self._elements: list[type[AbstractMarkup]] = list(elements or _DEFAULT_ELEMENTS)
+
+    def copy(self) -> Self:
+        """A copy of the same type whose element list can change independently."""
+        clone = copy.copy(self)
+        clone._elements = list(self._elements)
+        return clone
 
     def __iter__(self) -> Iterator[type[AbstractMarkup]]:
         return iter(self._elements)
