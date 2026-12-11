@@ -77,6 +77,50 @@ class TestGrammarCache:
     def test_cached_equals_fresh(self, text: str) -> None:
         assert convert(text) == fresh_convert(text)
 
+    def test_list_state_reset_on_reused_grammar(self) -> None:
+        assert convert("* a") == "- a"
+        pool = parser_module._get_pool(MarkupElements())
+        grammar = pool.acquire()
+        assert grammar.states, "list indent states must be collected"
+        for state in grammar.states:
+            state.indent = 5  # type: ignore[attr-defined]
+        pool.release(grammar)
+        assert convert("* a\n** b") == fresh_convert("* a\n** b")
+        assert pool._idle == [grammar]
+
+    def test_elements_subclass_with_own_usernames(self) -> None:
+        class OwnNames(MarkupElements):
+            def expr(
+                self,
+                inline_markup: Forward,
+                markup: Forward,
+                usernames: dict[str, str],
+                elements: Iterable[type[AbstractMarkup]],
+            ) -> ParseExpression:
+                return super().expr(inline_markup, markup, {"a": "Alice"}, elements)
+
+        assert convert("[~a]", elements=OwnNames()) == "@Alice"
+        # usernames given to the call take precedence
+        assert convert("[~a]", usernames={"a": "Bob"}, elements=OwnNames()) == "@Bob"
+
+    def test_element_with_own_usernames(self) -> None:
+        class TeamMention(Mention):
+            def __init__(
+                self, inline_markup: Forward, markup: Forward, usernames: dict[str, str] | None = None
+            ) -> None:
+                super().__init__(inline_markup=inline_markup, markup=markup, usernames={"a": "Alice"})
+
+        elements = MarkupElements()
+        elements.replace(Mention, TeamMention)
+        assert convert("[~a]", elements=elements) == "@Alice"
+        assert convert("[~a]", usernames={"a": "Bob"}, elements=elements) == "@Bob"
+        assert convert("[~a]", elements=elements) == "@Alice"
+
+    def test_usernames_setter_updates_init_kwargs(self) -> None:
+        mention = Mention(inline_markup=Forward(), markup=Forward())
+        mention.usernames = {"a": "Alice"}
+        assert mention.init_kwargs["usernames"] == {"a": "Alice"}
+
     def test_order_independent(self) -> None:
         # List indentation is parse state kept in the grammar; a cached grammar
         # must give the same result whatever was converted before.
@@ -135,6 +179,7 @@ class TestGrammarCache:
         pool = parser_module._get_pool(elements)
         elements.remove(Bold)
         assert list(pool.elements) == [Bold]
+        assert type(pool.elements) is MarkupElements
         assert pool.acquire().markup.transform_string("*x*") == "**x**"
 
     def test_usernames_are_per_call(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -608,7 +653,12 @@ class TestNestedConvert:
         elements = MarkupElements([Include, *MarkupElements()])
         convert("warm up {include}", elements=elements)
         builds: list[MarkupElements] = []
-        monkeypatch.setattr(parser_module, "_build_grammar", lambda *args: builds.append(args[0]))
+
+        def no_build(elements: MarkupElements, usernames: dict[str, str] | None = None) -> parser_module._Grammar:
+            builds.append(elements)
+            raise AssertionError("a grammar was built")
+
+        monkeypatch.setattr(parser_module, "_build_grammar", no_build)
         result = convert("[~a] {include} [~a]\n* a\n** b", usernames={"a": "Alice"}, elements=elements)
         assert builds == []  # outer and nested grammars come from the pool
         assert result == "@Alice @Bob **b** @Alice\n- a\n  - b"
