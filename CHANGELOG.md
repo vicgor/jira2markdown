@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- `AbstractMarkup.usernames` is now a property: inside `convert()` it returns the `usernames` of that call, outside of it (an element used on its own) the ones given to the constructor. A custom element that read `self.usernames` while building its grammar (in `__init__` or `expr`) now gets an empty mapping there; read them in `action` (#35)
+
+### Performance
+
+- `usernames` are no longer part of the grammar cache key: they are passed to the elements per call through a `ContextVar`. A new `usernames` dict on every call no longer rebuilds the grammar (74 ms to 6 ms per short text) and no longer evicts other cached grammars (#35)
+- Concurrent `convert()` calls with the same element list no longer run one at a time under a per-grammar lock: each call takes a grammar from a small pool for that list (`jira2markdown.parser.GRAMMAR_POOL_SIZE`, 4 idle grammars kept). A nested `convert()` from an element's `action` reuses a pooled grammar instead of building a new one every time. The output is unchanged (#36)
+
 ## [0.9.0] - 2026-12-10
 
 About 2x faster conversion; text effects in the brace form (`{*}bold{*}`) and `_emphasis_`.

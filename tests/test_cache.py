@@ -12,7 +12,7 @@ from pyparsing import Forward, Literal, ParseExpression, ParserElement, ParseRes
 from jira2markdown import MarkupElements, convert
 from jira2markdown import parser as parser_module
 from jira2markdown.markup.advanced import Code
-from jira2markdown.markup.base import AbstractMarkup, resolve_trigger, track_state
+from jira2markdown.markup.base import AbstractMarkup, resolve_trigger, track_state, usernames_scope
 from jira2markdown.markup.links import Mention
 from jira2markdown.markup.lists import List, UnorderedList
 from jira2markdown.markup.text_effects import Bold
@@ -23,10 +23,14 @@ if TYPE_CHECKING:
 
 def slow_convert(text: str) -> str:
     """convert() on the cached default grammar, always through the parser."""
-    grammar = parser_module._get_grammar(MarkupElements(), {})
-    for state in grammar.states:
-        state.reset()
-    return grammar.markup.transform_string(text)
+    pool = parser_module._get_pool(MarkupElements())
+    grammar = pool.acquire()
+    try:
+        for state in grammar.states:
+            state.reset()
+        return grammar.markup.transform_string(text)
+    finally:
+        pool.release(grammar)
 
 
 def fresh_convert(text: str, usernames: dict[str, str] | None = None, elements: MarkupElements | None = None) -> str:
@@ -62,9 +66,12 @@ class TestGrammarCache:
     def test_grammar_is_built_once(self) -> None:
         elements = MarkupElements()
         convert("*a*", elements=elements)
-        first = parser_module._get_grammar(elements, {})
+        pool = parser_module._get_pool(elements)
+        assert len(pool._idle) == 1
+        first = pool._idle[0]
         convert("*b*", elements=elements)
-        assert parser_module._get_grammar(elements, {}) is first
+        assert parser_module._get_pool(elements) is pool
+        assert pool._idle == [first]
 
     @pytest.mark.parametrize("text", CORPUS)
     def test_cached_equals_fresh(self, text: str) -> None:
@@ -81,17 +88,83 @@ class TestGrammarCache:
             for text in order:
                 assert convert(text) == expected[text]
 
-    def test_list_state_reset_before_each_call(self) -> None:
-        grammar = parser_module._get_grammar(MarkupElements(), {})
-        assert grammar.states, "list indent states must be collected"
-        for state in grammar.states:
-            state.indent = 5  # type: ignore[attr-defined]
-        assert convert("* a\n** b") == fresh_convert("* a\n** b")
+    def test_concurrent_calls_do_not_wait(self) -> None:
+        # #36: a call blocked inside a parse action does not hold up others.
+        entered = threading.Event()
+        release = threading.Event()
 
-    def test_usernames_are_part_of_the_key(self) -> None:
+        class Wait(AbstractMarkup):
+            @classmethod
+            def trigger(cls) -> str:
+                return r"\{wait\}"
+
+            def wait(self) -> str:
+                entered.set()
+                release.wait(5)
+                return "waited"
+
+            @property
+            def expr(self) -> ParserElement:
+                return Literal("{wait}").set_parse_action(self.wait)
+
+        elements = MarkupElements([Wait, *MarkupElements()])
+        blocked = threading.Thread(target=convert, args=("{wait}",), kwargs={"elements": elements})
+        blocked.start()
+        try:
+            assert entered.wait(5)
+            results: list[str] = []
+            other = threading.Thread(target=lambda: results.append(convert("* a\n** b", elements=elements)))
+            other.start()
+            other.join(5)
+            assert not other.is_alive(), "convert() waited for another call"
+            assert results == ["- a\n  - b"]
+        finally:
+            release.set()
+            blocked.join()
+
+    def test_pool_is_bounded(self) -> None:
+        pool = parser_module._get_pool(MarkupElements([Bold]))
+        grammars = [pool.acquire() for _ in range(parser_module.GRAMMAR_POOL_SIZE + 2)]
+        assert len({id(g) for g in grammars}) == len(grammars)
+        for grammar in grammars:
+            pool.release(grammar)
+        assert len(pool._idle) == parser_module.GRAMMAR_POOL_SIZE
+
+    def test_pool_keeps_own_copy_of_elements(self) -> None:
+        elements = MarkupElements([Bold])
+        pool = parser_module._get_pool(elements)
+        elements.remove(Bold)
+        assert list(pool.elements) == [Bold]
+        assert pool.acquire().markup.transform_string("*x*") == "**x**"
+
+    def test_usernames_are_per_call(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        # #35: usernames are not part of the grammar, a new dict is a cache hit.
+        builds: list[MarkupElements] = []
+        real_build = parser_module._build_grammar
+
+        def counting_build(elements: MarkupElements, usernames: dict[str, str] | None = None) -> parser_module._Grammar:
+            builds.append(elements)
+            return real_build(elements, usernames)
+
+        monkeypatch.setattr(parser_module, "_build_grammar", counting_build)
         assert convert("[~a]", usernames={"a": "Alice"}) == "@Alice"
         assert convert("[~a]", usernames={"a": "Bob"}) == "@Bob"
         assert convert("[~a]") == "@a"
+        assert len(builds) == 1
+        assert len(parser_module._cache) == 1
+
+    def test_usernames_in_nested_markup(self) -> None:
+        text = "* item [~a]\n\n|cell [~a]|\n\n{quote}[~a]{quote}\n\nh1. [~a]"
+        result = convert(text, usernames={"a": "Alice"})
+        assert "[~a]" not in result
+        assert result.count("@Alice") == 4
+
+    def test_usernames_outside_convert(self) -> None:
+        # An element used on its own reads the usernames given to it.
+        mention = Mention(inline_markup=Forward(), markup=Forward(), usernames={"a": "Alice"})
+        assert mention.expr.transform_string("[~a]") == "@Alice"
+        with usernames_scope({"a": "Bob"}):
+            assert mention.expr.transform_string("[~a]") == "@Bob"
 
     def test_caller_dict_mutation_does_not_leak(self) -> None:
         names = {"a": "Alice"}
@@ -108,7 +181,7 @@ class TestGrammarCache:
 
     def test_cache_is_bounded(self) -> None:
         for i in range(parser_module.GRAMMAR_CACHE_SIZE + 5):
-            convert("[~a]", usernames={"a": f"user{i}"})
+            convert("*a*", elements=MarkupElements([Bold] * (i + 1)))
         assert len(parser_module._cache) == parser_module.GRAMMAR_CACHE_SIZE
 
     def test_threads(self) -> None:
@@ -158,7 +231,7 @@ class TestFastPath:
 
     @pytest.mark.parametrize("text", [t for t in CORPUS if t not in ("", "plain text only")])
     def test_markup_goes_to_parser(self, text: str) -> None:
-        trigger = parser_module._get_grammar(MarkupElements(), {}).trigger
+        trigger = parser_module._get_pool(MarkupElements()).trigger
         assert trigger is not None
         assert trigger.search(text) is not None
 
@@ -171,7 +244,7 @@ class TestFastPath:
         snippets = ["h1. ", "H1. ", "bq. ", "{color:red}", "{COLOR:red}", "--", "??"]
         alphabet = plain + odd_spaces + special + snippets
         weights = [6] * len(plain) + [2] * len(odd_spaces) + [1] * len(special) + [1] * len(snippets)
-        trigger = parser_module._get_grammar(MarkupElements(), {}).trigger
+        trigger = parser_module._get_pool(MarkupElements()).trigger
         assert trigger is not None
         rng = random.Random(20261206)
         checked = 0
@@ -314,13 +387,13 @@ class TestTriggerRegressions:
         release = threading.Event()
         real_build = parser_module._build_grammar
 
-        def slow_build(elements: MarkupElements, usernames: dict[str, str]) -> parser_module._Grammar:
+        def slow_build(elements: MarkupElements, usernames: dict[str, str] | None = None) -> parser_module._Grammar:
             building.set()
             release.wait(5)
             return real_build(elements, usernames)
 
         monkeypatch.setattr(parser_module, "_build_grammar", slow_build)
-        builder = threading.Thread(target=convert, args=("[~a]",), kwargs={"usernames": {"a": "Alice"}})
+        builder = threading.Thread(target=convert, args=("*a*",), kwargs={"elements": MarkupElements([Bold])})
         builder.start()
         assert building.wait(5)
         results: list[str] = []
@@ -335,20 +408,20 @@ class TestTriggerRegressions:
             release.set()
             builder.join()
 
-    def test_concurrent_build_keeps_one_grammar(self) -> None:
+    def test_concurrent_lookup_keeps_one_pool(self) -> None:
         barrier = threading.Barrier(4)
-        grammars: list[parser_module._Grammar] = []
+        pools: list[parser_module._GrammarPool] = []
 
         def worker() -> None:
             barrier.wait()
-            grammars.append(parser_module._get_grammar(MarkupElements(), {"x": "y"}))
+            pools.append(parser_module._get_pool(MarkupElements([Bold, Mention])))
 
         threads = [threading.Thread(target=worker) for _ in range(4)]
         for thread in threads:
             thread.start()
         for thread in threads:
             thread.join()
-        assert len({id(g) for g in grammars}) == 1
+        assert len({id(p) for p in pools}) == 1
 
 
 class Counter:
@@ -424,7 +497,9 @@ class TestTrackState:
 
     def test_track_state_outside_build_is_ignored(self) -> None:
         counter = Counter(tracked=True)  # no grammar is being built: no error, not collected
-        grammar = parser_module._get_grammar(MarkupElements(), {})
+        assert convert("* a") == "- a"
+        grammar = parser_module._get_pool(MarkupElements())._idle[0]
+        assert grammar.states, "list indent states must be collected"
         assert counter not in grammar.states
 
 
@@ -495,21 +570,48 @@ class TestNestedConvert:
         elements = self.nested_elements("plain")
         assert convert("(*) {include} (*)", elements=elements) == "[^1] plain [^2]"
 
-    def test_depth_restored_after_error(self) -> None:
-        grammar = parser_module._get_grammar(MarkupElements(), {})
+    def test_grammar_returned_after_error(self) -> None:
+        footnote = footnote_element(tracked=True)
 
-        def boom(*args: object, **kwargs: object) -> str:
-            raise RuntimeError("boom")
+        class Failing(footnote):  # type: ignore[valid-type,misc]
+            @classmethod
+            def trigger(cls) -> str:
+                return r"\(\*\)|\(!\)"
 
-        original = grammar.markup.transform_string
-        grammar.markup.transform_string = boom  # type: ignore[method-assign]
-        try:
-            with pytest.raises(RuntimeError):
-                convert("*x*")
-        finally:
-            grammar.markup.transform_string = original  # type: ignore[method-assign]
-        assert grammar.depth == 0
-        assert convert("*x*") == "**x**"
+            def fail(self) -> str:
+                raise RuntimeError("element failed")
+
+            @property
+            def expr(self) -> ParserElement:
+                footnote_expr: ParserElement = super().expr
+                return footnote_expr | Literal("(!)").set_parse_action(self.fail)
+
+        elements = MarkupElements([Failing])
+        with pytest.raises(RuntimeError, match="element failed"):
+            convert("(*) (!)", elements=elements)
+        assert len(parser_module._get_pool(elements)._idle) == 1
+        assert convert("(*)", elements=elements) == "[^1]"
+
+    def test_nested_call_reuses_pooled_grammar(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        class Include(AbstractMarkup):
+            @classmethod
+            def trigger(cls) -> str:
+                return r"\{include\}"
+
+            def include(self) -> str:
+                return convert("[~a] *b*", usernames={"a": "Bob"}, elements=elements)
+
+            @property
+            def expr(self) -> ParserElement:
+                return Literal("{include}").set_parse_action(self.include)
+
+        elements = MarkupElements([Include, *MarkupElements()])
+        convert("warm up {include}", elements=elements)
+        builds: list[MarkupElements] = []
+        monkeypatch.setattr(parser_module, "_build_grammar", lambda *args: builds.append(args[0]))
+        result = convert("[~a] {include} [~a]\n* a\n** b", usernames={"a": "Alice"}, elements=elements)
+        assert builds == []  # outer and nested grammars come from the pool
+        assert result == "@Alice @Bob **b** @Alice\n- a\n  - b"
 
 
 def element_with_trigger(pattern: str) -> type[AbstractMarkup]:
