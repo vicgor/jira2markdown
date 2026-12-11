@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Features
 
+- `MarkupElements.insert_before(element, new_element)`: elements are tried in order and the first match wins, so a custom element whose syntax starts like a built-in one (`[` of `Link`) has to come before it. Before, that needed the element preceding `Link`. `insert_before`, `insert_after` and `replace` now raise `ValueError("X is not in the elements list")` like `remove`, instead of the bare `list.index` message (#37)
 - `MarkupElements.copy()`: a copy of the same type whose element list can change independently
 
 ### Bug Fixes

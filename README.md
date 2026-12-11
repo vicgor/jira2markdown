@@ -111,9 +111,9 @@ elements = MarkupElements([Link, Bold])
 convert("Some Jira text here", elements=elements)
 ```
 
-> **Note:** The order of elements matters — elements match top-to-bottom.
+> **Note:** The order of elements matters — elements match top-to-bottom, and the first match wins. An element whose syntax starts like a built-in one (`[` of `Link`, `Mention` and `Attachment`; `{` of the blocks; `!` of `Image`; `*`, `-` of the text effects and lists) must come before it, or it never matches: put it there with `insert_before`.
 
-Use `insert_after` / `replace` to override individual elements in the default list:
+Use `insert_before` / `insert_after` / `replace` / `remove` to change individual elements in the default list (each raises `ValueError` if the given element is not in the list):
 
 ```python
 from jira2markdown import convert
@@ -155,7 +155,7 @@ Only the quote attributes are used (`QUOTE_CHAR`, `END_QUOTE_CHAR`, `BRACE_QUOTE
 
 ### Caching and the plain-text fast path
 
-`convert()` builds the grammar once per element list and keeps it in a small LRU cache, so repeated calls are cheap. Changing a `MarkupElements` list (`replace`, `insert_after`, `remove`) gives a new cache key automatically; if you change an element class in place, call `jira2markdown.parser.clear_cache()`.
+`convert()` builds the grammar once per element list and keeps it in a small LRU cache, so repeated calls are cheap. Changing a `MarkupElements` list (`replace`, `insert_before`, `insert_after`, `remove`) gives a new cache key automatically; if you change an element class in place, call `jira2markdown.parser.clear_cache()`.
 
 `usernames` are not part of the grammar: they belong to the call, so a new mapping on every call costs nothing extra. A custom element reads them as `self.usernames` in its `action`; in `expr` they are not known yet, because the grammar is built once for all calls. When a call passes no `usernames`, `self.usernames` is what the element was constructed with, so an element or a `MarkupElements` subclass may still supply its own mapping; `usernames` given to `convert()` take precedence over it.
 
