@@ -80,26 +80,41 @@ class MarkupElements:
     def __len__(self) -> int:
         return len(self._elements)
 
+    def _index(self, element: type[AbstractMarkup]) -> int:
+        try:
+            return self._elements.index(element)
+        except ValueError:
+            raise ValueError(f"{element.__name__} is not in the elements list") from None
+
+    def insert_before(
+        self,
+        element: type[AbstractMarkup],
+        new_element: type[AbstractMarkup],
+    ) -> None:
+        """Insert ``new_element`` right before ``element``, so it is tried first.
+
+        Elements are tried in order and the first match wins: an element whose
+        syntax starts like an existing one (``[`` of ``Link``, ``{`` of the
+        blocks) must come before it, or it never matches.
+        """
+        self._elements.insert(self._index(element), new_element)
+
     def insert_after(
         self,
         element: type[AbstractMarkup],
         new_element: type[AbstractMarkup],
     ) -> None:
-        index = self._elements.index(element)
-        self._elements.insert(index + 1, new_element)
+        self._elements.insert(self._index(element) + 1, new_element)
 
     def replace(
         self,
         old_element: type[AbstractMarkup],
         new_element: type[AbstractMarkup],
     ) -> None:
-        index = self._elements.index(old_element)
-        self._elements[index] = new_element
+        self._elements[self._index(old_element)] = new_element
 
     def remove(self, element: type[AbstractMarkup]) -> None:
-        if element not in self._elements:
-            raise ValueError(f"{element.__name__} is not in the elements list")
-        self._elements.remove(element)
+        del self._elements[self._index(element)]
 
     def expr(
         self,

@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Features
+
+- `MarkupElements.insert_before(element, new_element)`: elements are tried in order and the first match wins, so a custom element whose syntax starts like a built-in one (`[` of `Link`) has to come before it. Before, that needed the element preceding `Link`. `insert_before`, `insert_after` and `replace` now raise `ValueError("X is not in the elements list")` like `remove`, instead of the bare `list.index` message (#37)
+
 ### Bug Fixes
 
 - Importing jira2markdown no longer changes pyparsing's process-wide default whitespace. `ParserElement.set_default_whitespace_chars("")` ran at import, so any other pyparsing grammar built after `import jira2markdown` stopped skipping whitespace. The empty default is now set only while a grammar is built and restored right after (#34)
