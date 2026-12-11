@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import threading
 from collections import Counter
 from typing import TYPE_CHECKING
 
 import pytest
-from pyparsing import ParserElement, Word, alphas
+from pyparsing import ParseExpression, ParserElement, Word, alphas
 
 from jira2markdown import MarkupElements, convert
 from jira2markdown import parser as parser_module
+from jira2markdown.markup.text_effects import Bold
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -76,6 +78,36 @@ def test_grammar_does_not_skip_whitespace_whatever_the_default() -> None:
         assert [convert(text) for text in TEXTS] == expected
     finally:
         ParserElement.set_default_whitespace_chars(saved)
+
+
+def test_default_restored_after_failed_build() -> None:
+    class Broken(MarkupElements):
+        def expr(self, *args: object, **kwargs: object) -> ParseExpression:
+            raise RuntimeError("broken grammar")
+
+    default = ParserElement.DEFAULT_WHITE_CHARS
+    with pytest.raises(RuntimeError, match="broken grammar"):
+        convert("*x*", elements=Broken())
+    assert ParserElement.DEFAULT_WHITE_CHARS == default
+
+
+def test_concurrent_builds_restore_default() -> None:
+    default = ParserElement.DEFAULT_WHITE_CHARS
+    barrier = threading.Barrier(4)
+    results: list[str] = []
+
+    def worker(i: int) -> None:
+        elements = MarkupElements([Bold] * (i + 1))  # a new cache key per thread
+        barrier.wait()
+        results.append(convert("*x* y", elements=elements))
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert results == ["**x** y"] * 4
+    assert ParserElement.DEFAULT_WHITE_CHARS == default
 
 
 def test_no_expressions_created_while_parsing(monkeypatch: pytest.MonkeyPatch) -> None:

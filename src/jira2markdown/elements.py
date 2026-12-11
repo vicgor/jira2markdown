@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import copy
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 from pyparsing import Forward, MatchFirst, ParseExpression
 
@@ -74,6 +75,12 @@ class MarkupElements:
     def __init__(self, elements: list[type[AbstractMarkup]] | None = None) -> None:
         self._elements: list[type[AbstractMarkup]] = list(elements or _DEFAULT_ELEMENTS)
 
+    def copy(self) -> Self:
+        """A copy of the same type whose element list can change independently."""
+        clone = copy.copy(self)
+        clone._elements = list(self._elements)
+        return clone
+
     def __iter__(self) -> Iterator[type[AbstractMarkup]]:
         return iter(self._elements)
 
@@ -96,6 +103,10 @@ class MarkupElements:
         Elements are tried in order and the first match wins: an element whose
         syntax starts like an existing one (``[`` of ``Link``, ``{`` of the
         blocks) must come before it, or it never matches.
+
+        The list does not check for duplicates: inserting an element that is
+        already in it adds a second entry, and only the first one can match.
+        Raises ``ValueError`` if ``element`` is not in the list.
         """
         self._elements.insert(self._index(element), new_element)
 
@@ -104,6 +115,11 @@ class MarkupElements:
         element: type[AbstractMarkup],
         new_element: type[AbstractMarkup],
     ) -> None:
+        """Insert ``new_element`` right after ``element``, so it is tried next.
+
+        Like :meth:`insert_before`, it does not check for duplicates and raises
+        ``ValueError`` if ``element`` is not in the list.
+        """
         self._elements.insert(self._index(element) + 1, new_element)
 
     def replace(
@@ -111,9 +127,17 @@ class MarkupElements:
         old_element: type[AbstractMarkup],
         new_element: type[AbstractMarkup],
     ) -> None:
+        """Put ``new_element`` in the place of ``old_element``.
+
+        Raises ``ValueError`` if ``old_element`` is not in the list.
+        """
         self._elements[self._index(old_element)] = new_element
 
     def remove(self, element: type[AbstractMarkup]) -> None:
+        """Remove the first occurrence of ``element``.
+
+        Raises ``ValueError`` if ``element`` is not in the list.
+        """
         del self._elements[self._index(element)]
 
     def expr(

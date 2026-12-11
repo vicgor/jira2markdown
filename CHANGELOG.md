@@ -7,16 +7,16 @@ All notable changes to this project will be documented in this file.
 ### Features
 
 - `MarkupElements.insert_before(element, new_element)`: elements are tried in order and the first match wins, so a custom element whose syntax starts like a built-in one (`[` of `Link`) has to come before it. Before, that needed the element preceding `Link`. `insert_before`, `insert_after` and `replace` now raise `ValueError("X is not in the elements list")` like `remove`, instead of the bare `list.index` message (#37)
+- `MarkupElements.copy()`: a copy of the same type whose element list can change independently
 
 ### Bug Fixes
 
-- Importing jira2markdown no longer changes pyparsing's process-wide default whitespace. `ParserElement.set_default_whitespace_chars("")` ran at import, so any other pyparsing grammar built after `import jira2markdown` stopped skipping whitespace. The empty default is now set only while a grammar is built and restored right after (#34)
+- Importing jira2markdown no longer changes pyparsing's process-wide default whitespace. `ParserElement.set_default_whitespace_chars("")` ran at import, so any other pyparsing grammar built after `import jira2markdown` stopped skipping whitespace. The empty default is now set only while a grammar is built and restored right after. pyparsing's module-level expressions (`line_end`, `empty`, `quoted_string`, ...) are no longer left with empty whitespace either; built-in elements do not use them (#34)
 
 ### Changed
 
 - A custom element that creates pyparsing expressions while parsing (in `action` or a custom `Token.parseImpl`) now gets pyparsing's default whitespace there, so such expressions skip leading whitespace. Build them in `__init__` or `expr`, or call `leave_whitespace()` on them. Built-in elements no longer create expressions while parsing: list indentation is matched with plain string checks (#34)
-
-- `AbstractMarkup.usernames` is now a property: inside `convert()` it returns the `usernames` of that call, outside of it (an element used on its own) the ones given to the constructor. A custom element that read `self.usernames` while building its grammar (in `__init__` or `expr`) now gets an empty mapping there; read them in `action` (#35)
+- `AbstractMarkup.usernames` is now a property: inside a `convert()` call given `usernames` it returns those, otherwise (no `usernames` for the call, or an element used on its own) the ones given to the constructor. A custom element that read `self.usernames` while building its grammar (in `__init__` or `expr`) now gets the constructor value there, an empty mapping for a cached grammar; read them in `action` (#35)
 
 ### Performance
 

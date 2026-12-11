@@ -157,9 +157,9 @@ Only the quote attributes are used (`QUOTE_CHAR`, `END_QUOTE_CHAR`, `BRACE_QUOTE
 
 `convert()` builds the grammar once per element list and keeps it in a small LRU cache, so repeated calls are cheap. Changing a `MarkupElements` list (`replace`, `insert_before`, `insert_after`, `remove`) gives a new cache key automatically; if you change an element class in place, call `jira2markdown.parser.clear_cache()`.
 
-`usernames` are not part of the grammar: they belong to the call, so a new mapping on every call costs nothing extra. A custom element reads them as `self.usernames` in its `action`; in `expr` they are not known yet, because the grammar is built once for all calls.
+`usernames` are not part of the grammar: they belong to the call, so a new mapping on every call costs nothing extra. A custom element reads them as `self.usernames` in its `action`; in `expr` they are not known yet, because the grammar is built once for all calls. When a call passes no `usernames`, `self.usernames` is what the element was constructed with, so an element or a `MarkupElements` subclass may still supply its own mapping; `usernames` given to `convert()` take precedence over it.
 
-Each call parses with a grammar of its own. Concurrent calls from several threads, and a nested `convert()` called from an element's `action`, take another grammar from a small pool for the element list instead of waiting for each other; the pool builds one more when none is free and keeps up to `jira2markdown.parser.GRAMMAR_POOL_SIZE` (4) idle ones.
+Each call parses with a grammar of its own. Concurrent calls from several threads, and a nested `convert()` called from an element's `action`, take another grammar from a small pool for the element list instead of waiting for each other; the pool builds one more when none is free and keeps up to `jira2markdown.parser.GRAMMAR_POOL_SIZE` (4) idle ones. A default grammar takes about 3 MB and ~60 ms to build; if you run more threads than that at once, raise `GRAMMAR_POOL_SIZE` so bursts do not rebuild the extra grammars.
 
 Text that cannot contain any markup is returned without parsing. For this, every element declares a `trigger()` regex that matches wherever the element could start. It is a necessary condition: if the trigger finds nothing in the text, the element must not be able to match anywhere. A custom element that defines its own grammar should declare one too:
 
@@ -240,7 +240,7 @@ A few details:
 
 - `track_state()` only registers objects created while the grammar is built (in `__init__` or `expr`). An object created lazily inside `action` is not registered and is not reset.
 - A nested `convert()` called from an element's `action` with the same element list parses with another grammar from the pool, so it does not reset the state of the outer call. The same holds for concurrent calls from other threads.
-- Whitespace is significant in Jira markup, so pyparsing's default whitespace skipping is turned off while a grammar is built, and only then: other pyparsing grammars in the process are not affected. Create pyparsing expressions in `__init__` or `expr`; one created later, in `action`, skips leading whitespace unless you call `leave_whitespace()` on it.
+- Whitespace is significant in Jira markup, so pyparsing's default whitespace skipping is turned off while a grammar is built, and only then: other pyparsing grammars in the process are not affected. The default is process-wide, so during a build (~60 ms) pyparsing code in another thread would see it turned off too. Create pyparsing expressions in `__init__` or `expr`; one created later, in `action`, skips leading whitespace unless you call `leave_whitespace()` on it.
 - A `MarkupElements` subclass that overrides `expr` is never cached: its grammar may depend on instance attributes, so it is built for every call, as in 0.7.0.
 
 ---

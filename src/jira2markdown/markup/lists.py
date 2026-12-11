@@ -54,7 +54,7 @@ class ListIndent(Token):
                     self.indent_state.indent = indent
                     return loc + len(bullets), bullets
 
-        raise ParseException(instring, loc, self.errmsg, self)
+        raise ParseException(instring, loc, f"Expected list bullets {self.tokens!r}", self)
 
 
 class List(AbstractMarkup):

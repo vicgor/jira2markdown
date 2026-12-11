@@ -96,10 +96,11 @@ class AbstractMarkup(ABC):
     def usernames(self) -> dict[str, str]:
         """Display names for mentions (account id → name).
 
-        Inside ``convert()`` these are the ``usernames`` passed to that call,
-        so a cached grammar serves any mapping (#35). Outside of it (an element
-        used on its own) they are the ones given to the constructor. Read them
-        in ``action``, not in ``expr``: the grammar is built once for all calls.
+        Inside a ``convert()`` call given ``usernames`` these are the ones of
+        that call, so a cached grammar serves any mapping (#35). Otherwise (no
+        ``usernames`` for the call, or an element used on its own) they are the
+        ones given to the constructor. Read them in ``action``, not in ``expr``:
+        the grammar is built once for all calls.
         """
         usernames = _call_usernames.get()
         return self._usernames if usernames is None else usernames
@@ -107,6 +108,7 @@ class AbstractMarkup(ABC):
     @usernames.setter
     def usernames(self, value: dict[str, str]) -> None:
         self._usernames = value
+        self.init_kwargs["usernames"] = value
 
     @classmethod
     def trigger(cls) -> str | None:
