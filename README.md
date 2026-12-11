@@ -240,6 +240,7 @@ A few details:
 
 - `track_state()` only registers objects created while the grammar is built (in `__init__` or `expr`). An object created lazily inside `action` is not registered and is not reset.
 - A nested `convert()` called from an element's `action` with the same element list parses with another grammar from the pool, so it does not reset the state of the outer call. The same holds for concurrent calls from other threads.
+- Whitespace is significant in Jira markup, so pyparsing's default whitespace skipping is turned off while a grammar is built, and only then: other pyparsing grammars in the process are not affected. The default is process-wide, so during a build (~60 ms) pyparsing code in another thread would see it turned off too. Create pyparsing expressions in `__init__` or `expr`; one created later, in `action`, skips leading whitespace unless you call `leave_whitespace()` on it.
 - A `MarkupElements` subclass that overrides `expr` is never cached: its grammar may depend on instance attributes, so it is built for every call, as in 0.7.0.
 
 ---

@@ -9,10 +9,9 @@ from pyparsing import (
     Forward,
     LineEnd,
     LineStart,
-    Literal,
-    MatchFirst,
     OneOrMore,
     Optional,
+    ParseException,
     ParserElement,
     ParseResults,
     Regex,
@@ -45,14 +44,17 @@ class ListIndent(Token):
     # pyparsing 3.x: no public snake_case alias for parseImpl exists.
     # camelCase is the only correct override point for Token subclasses.
     def parseImpl(self, instring: str, loc: int, doActions: bool = True) -> tuple[int, Any]:  # noqa: N802
-        exprs = []
+        # Plain string checks rather than pyparsing expressions built here: an
+        # expression created while parsing would take the process-wide default
+        # whitespace and skip spaces before the bullets (#34).
         for token in self.tokens:
             for indent in range(self.indent_state.indent + 1, max(0, self.indent_state.indent - 2), -1):
-                exprs.append(Literal(token * indent + " "))
+                bullets = token * indent + " "
+                if instring.startswith(bullets, loc):
+                    self.indent_state.indent = indent
+                    return loc + len(bullets), bullets
 
-        loc, result = MatchFirst(exprs).parseImpl(instring, loc, doActions)
-        self.indent_state.indent = len(result[0]) - 1
-        return loc, result
+        raise ParseException(instring, loc, f"Expected list bullets {self.tokens!r}", self)
 
 
 class List(AbstractMarkup):
