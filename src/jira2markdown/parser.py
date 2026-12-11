@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import threading
 from collections import OrderedDict
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -11,9 +12,9 @@ from jira2markdown.elements import MarkupElements
 from jira2markdown.markup.base import collect_states, usernames_scope
 
 if TYPE_CHECKING:
-    from jira2markdown.markup.base import AbstractMarkup, ResettableState
+    from collections.abc import Iterator
 
-ParserElement.set_default_whitespace_chars("")
+    from jira2markdown.markup.base import AbstractMarkup, ResettableState
 
 #: How many distinct element lists keep their grammars.
 GRAMMAR_CACHE_SIZE = 32
@@ -30,8 +31,30 @@ class _Grammar:
     states: list[ResettableState]
 
 
+_whitespace_lock = threading.RLock()
+
+
+@contextmanager
+def _no_default_whitespace() -> Iterator[None]:
+    """Make pyparsing expressions created in the block not skip whitespace.
+
+    The grammar relies on whitespace not being skipped anywhere, but the
+    default is process-wide: it is set only while the grammar is built and
+    restored afterwards, so other pyparsing users in the process keep theirs
+    (#34). Nothing in the grammar creates expressions while parsing. The lock
+    keeps concurrent builds from restoring each other's setting.
+    """
+    with _whitespace_lock:
+        saved = ParserElement.DEFAULT_WHITE_CHARS
+        ParserElement.set_default_whitespace_chars("")
+        try:
+            yield
+        finally:
+            ParserElement.set_default_whitespace_chars(saved)
+
+
 def _build_grammar(elements: MarkupElements, usernames: dict[str, str] | None = None) -> _Grammar:
-    with usernames_scope(None), collect_states() as states:
+    with usernames_scope(None), collect_states() as states, _no_default_whitespace():
         inline_markup = Forward()
         markup = Forward()
 
