@@ -4,9 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Features
+
+- `MarkupElements.copy()`: a copy of the same type whose element list can change independently
+
 ### Changed
 
-- `AbstractMarkup.usernames` is now a property: inside `convert()` it returns the `usernames` of that call, outside of it (an element used on its own) the ones given to the constructor. A custom element that read `self.usernames` while building its grammar (in `__init__` or `expr`) now gets an empty mapping there; read them in `action` (#35)
+- `AbstractMarkup.usernames` is now a property: inside a `convert()` call given `usernames` it returns those, otherwise (no `usernames` for the call, or an element used on its own) the ones given to the constructor. A custom element that read `self.usernames` while building its grammar (in `__init__` or `expr`) now gets the constructor value there, an empty mapping for a cached grammar; read them in `action` (#35)
 
 ### Performance
 

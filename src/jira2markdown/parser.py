@@ -31,6 +31,7 @@ class _Grammar:
 
 
 def _build_grammar(elements: MarkupElements, usernames: dict[str, str] | None = None) -> _Grammar:
+    usernames = usernames or {}
     with usernames_scope(None), collect_states() as states:
         inline_markup = Forward()
         markup = Forward()
@@ -38,10 +39,10 @@ def _build_grammar(elements: MarkupElements, usernames: dict[str, str] | None = 
         inline_markup <<= elements.expr(
             inline_markup,
             markup,
-            usernames or {},
+            usernames,
             filter(lambda e: e.is_inline_element, elements),
         )
-        markup <<= elements.expr(inline_markup, markup, usernames or {}, elements)
+        markup <<= elements.expr(inline_markup, markup, usernames, elements)
 
     return _Grammar(markup=markup, states=states)
 
@@ -58,8 +59,7 @@ class _GrammarPool:
 
     def __init__(self, elements: MarkupElements) -> None:
         # A copy: the caller's list may change later, giving a new cache key.
-        self.elements = MarkupElements()
-        self.elements._elements = list(elements)
+        self.elements = elements.copy()
         self.trigger = elements.trigger_pattern()
         self._idle: list[_Grammar] = []
         self._lock = threading.Lock()
@@ -105,13 +105,15 @@ def clear_cache() -> None:
 
 
 def convert(text: str, usernames: dict[str, str] | None = None, elements: MarkupElements | None = None) -> str:
-    usernames = usernames or {}
     elements = elements or MarkupElements()
+    # Without usernames for this call, elements keep the ones they were built
+    # with: a MarkupElements subclass or an element may pass its own.
+    call_usernames = usernames or None
 
     if not _is_cacheable(elements):
         # Same as 0.7.0: a fresh grammar (and fresh element state) per call.
         grammar = _build_grammar(elements, usernames)
-        with usernames_scope(usernames):
+        with usernames_scope(call_usernames):
             return grammar.markup.transform_string(text)
 
     pool = _get_pool(elements)
@@ -124,7 +126,7 @@ def convert(text: str, usernames: dict[str, str] | None = None, elements: Markup
     try:
         for state in grammar.states:
             state.reset()
-        with usernames_scope(usernames):
+        with usernames_scope(call_usernames):
             return grammar.markup.transform_string(text)
     finally:
         pool.release(grammar)
