@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-11
+
+`usernames` per call without rebuilding the grammar, concurrent calls without a shared lock, pyparsing's process-wide whitespace left alone, and `MarkupElements.insert_before`.
+
 ### Features
 
 - `MarkupElements.insert_before(element, new_element)`: elements are tried in order and the first match wins, so a custom element whose syntax starts like a built-in one (`[` of `Link`) has to come before it. Before, that needed the element preceding `Link`. `insert_before`, `insert_after` and `replace` now raise `ValueError("X is not in the elements list")` like `remove`, instead of the bare `list.index` message (#37)
@@ -274,7 +278,8 @@ Grammar cache and plain-text fast path (merge commit [017db31](https://github.co
 
 - Initial commit ([`e151a98`](https://github.com/vicgor/jira2markdown/commit/e151a984212cfa547c98db727dd3cb67c547b6b7))
 
-[unreleased]: https://github.com/vicgor/jira2markdown/compare/0.9.0...HEAD
+[unreleased]: https://github.com/vicgor/jira2markdown/compare/0.10.0...HEAD
+[0.10.0]: https://github.com/vicgor/jira2markdown/compare/0.9.0...0.10.0
 [0.9.0]: https://github.com/vicgor/jira2markdown/compare/0.8.3...0.9.0
 [0.8.3]: https://github.com/vicgor/jira2markdown/compare/0.8.2...0.8.3
 [0.8.2]: https://github.com/vicgor/jira2markdown/compare/0.8.1...0.8.2
